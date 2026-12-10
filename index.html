@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GOLD FIRST 勤怠管理</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#1f2937;font:16px system-ui,sans-serif}main{max-width:680px;margin:auto;padding:20px}section{background:white;border:1px solid #e2e8f0;border-radius:16px;padding:18px;margin:14px 0}h1{font-size:25px}h2{font-size:18px}label{display:block;margin:10px 0}input,select,textarea,button{font:inherit;padding:12px;border:1px solid #cbd5e1;border-radius:8px;width:100%}button{background:#173b68;color:white;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}small{color:#64748b}output{display:block;white-space:pre-wrap}nav{display:flex;gap:8px}nav button{background:#334155} [hidden]{display:none!important}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid #eee}
+</style></head><body><main><h1>GOLD FIRST 勤怠管理</h1><small>開発版・本番データへの書き込みは未接続</small><section><h2>接続状態</h2><output id="status">接続設定待ち</output><p><label>スタッフ名<select id="staff"><option value="">選択してください</option></select></label><button id="connect">スタッフ一覧を取得</button></p></section><nav><button data-tab="attendance">打刻</button><button data-tab="shift">シフト</button><button data-tab="correction">修正申請</button></nav><section id="attendance"><h2>今日の勤怠</h2><p id="clock"></p><output id="today"></output><div class="grid"><button disabled>出勤</button><button disabled>退勤</button><button disabled>休憩開始</button><button disabled>休憩終了</button></div><p><small>GPS位置確認はAPI接続後に有効になります。</small></p></section><section id="shift" hidden><h2>シフト登録・変更</h2><label>対象月<input type="month" id="shiftMonth"></label><button id="shiftLoad">シフトを取得</button><div id="shiftDays" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0"></div><output id="shiftSelected"></output><output id="shiftDone" role="status" aria-live="polite" style="color:#166534;font-weight:bold"></output><div class="grid"><label>開始<input id="shiftStart" type="time" value="09:00"></label><label>終了<input id="shiftEnd" type="time" value="17:30"></label></div><label>勤務区分<select id="shiftType"><option>事務所</option><option>外回り</option><option>直行</option><option>直帰</option></select></label><label>メモ<textarea id="shiftMemo"></textarea></label><button id="shiftSave" disabled>選択日を登録・更新</button><button id="shiftCancel" disabled>選択日を取消</button></section><section id="correction" hidden><h2>打刻修正申請</h2><label>申請種類<select id="mode"><option value="missing">打刻忘れ</option><option value="existing">既存打刻の修正</option></select></label><label id="existing" hidden>修正対象<select disabled><option>認証後に取得</option></select></label><label>勤務日<input type="date" id="workdate"></label><label>打刻種別<select><option>出勤</option><option>退勤</option><option>休憩開始</option><option>休憩終了</option></select></label><label>実際の時刻<input type="time"></label><label>申請理由<textarea required></textarea></label><button id="submitCorrection" disabled>申請する</button></section><section><h2>管理者</h2><label>管理者メール<input id="email" type="email"></label><label>パスワード<input id="password" type="password"></label><button id="login">ログイン</button><div id="pending"></div><h2>全体シフト確認</h2><label>対象月<input id="teamMonth" type="month"></label><label>表示日（空欄で月全体）<input id="teamDate" type="date"></label><button id="teamLoad">全体シフトを取得</button><div id="teamRows" aria-live="polite"></div></section></main><script>
+const tabs=['attendance','shift','correction'];document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>tabs.forEach(t=>document.getElementById(t).hidden=t!==b.dataset.tab)));const fmt=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'full',timeStyle:'medium'});function tick(){document.getElementById('clock').textContent=fmt.format(new Date())}tick();setInterval(tick,1000);document.getElementById('workdate').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());document.getElementById('mode').addEventListener('change',e=>document.getElementById('existing').hidden=e.target.value!=='existing');
+
+// Publishable key only; supplied via deployment configuration, never a service key.
+const cfg=window.GF_ATTENDANCE_CONFIG||{};
+const $=id=>document.getElementById(id);
+let token="";
+const writes=cfg.writeEnabled===true;
+async function api(action,body={},admin=false){
+ if(!cfg.url||!cfg.publishableKey)throw Error("接続設定が未登録です");
+ const res=await fetch(cfg.url+"/functions/v1/gf-attendance-dev",{method:"POST",headers:{"Content-Type":"application/json",apikey:cfg.publishableKey,Authorization:"Bearer "+(admin?token:cfg.publishableKey)},body:JSON.stringify({action,...body})});
+ const data=await res.json();if(!res.ok)throw Error(data.error||data.message||"通信エラー");return data;
+}
+async function run(fn){try{await fn()}catch(e){$("status").textContent=e.message}}
+$("connect").onclick=()=>run(async()=>{const d=await api("staff");$("staff").replaceChildren(new Option("選択してください",""),...d.staff.map(s=>new Option(s.display_name,s.staff_id)));$("status").textContent="スタッフ一覧取得済み"});
+$("staff").onchange=()=>run(async()=>{if(!$("staff").value){$("today").textContent="";return}const d=await api("today",{staff_id:$("staff").value});$("today").textContent=d.punches.map(p=>p.punch_type+" "+new Date(p.punched_at).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"})).join("\n")||"本日の打刻なし";});
+$("login").onclick=()=>run(async()=>{if(!cfg.url||!cfg.publishableKey)throw Error("接続設定が未登録です");const res=await fetch(cfg.url+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:cfg.publishableKey,"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value,password:$("password").value})});$("password").value="";const d=await res.json();if(!res.ok)throw Error("ログイン失敗");token=d.access_token;await pending();});
+
+const punchButtons=[...document.querySelectorAll("#attendance .grid button")];
+const correctionButton=$("submitCorrection");
+const ids=new Map();
+async function save(action,body,admin=false){
+ const key=JSON.stringify([action,body]);if(!ids.has(key))ids.set(key,crypto.randomUUID());
+ const d=await api(action,{...body,request_id:body.request_id||ids.get(key)},admin);
+ if(d.saved!==true&&!d.state)throw Error("保存を確認できません");
+ ids.delete(key);return d;
+}
+function controls(){const enabled=writes&&!!$("staff").value;punchButtons.forEach(b=>b.disabled=!enabled);correctionButton.disabled=!enabled||($("mode").value==="existing"&&!$("existing").querySelector("select").value);}
+$("staff").addEventListener("change",controls);$("mode").addEventListener("change",controls);
+function gps(){return new Promise((resolve,reject)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy}),()=>reject(Error("位置情報を取得できません")), {enableHighAccuracy:true,timeout:15000,maximumAge:0}):reject(Error("GPS非対応")));}
+let busy=false;
+async function operation(fn){if(busy)return;busy=true;try{await run(fn)}finally{busy=false;controls()}}
+punchButtons.forEach(b=>b.onclick=()=>operation(async()=>{if(!writes||!$("staff").value)return;const staff_id=$("staff").value,punch_type=b.textContent.trim();const location=["出勤","退勤"].includes(punch_type)?await gps():null;await save("punch",{staff_id,punch_type,location});$("status").textContent="打刻保存完了";await $("staff").onchange();}));
+correctionButton.onclick=()=>operation(async()=>{if(!writes)return;const section=$("correction");const body={staff_id:$("staff").value,work_date:$("workdate").value,punch_type:section.querySelectorAll("select")[2].value,time:section.querySelector('input[type=time]').value,reason:section.querySelector("textarea").value.trim()};if($("mode").value==="existing"){const target=$("existing").querySelector("select");if(!target.value)throw Error("修正対象を選択してください");body.punch_id=target.value;body.punch_type=target.selectedOptions[0].dataset.type;}if(!body.staff_id||!body.work_date||!body.time||!body.reason)throw Error("必須項目を入力してください");await save("correction",body);$("status").textContent="修正申請を保存しました";section.querySelector("textarea").value="";});
+async function pending(){const p=await api("admin_pending",{},true);const root=$("pending");root.replaceChildren();for(const x of p.requests){const div=document.createElement("section");const info=document.createElement("p");info.textContent=[x.staff_id,x.work_date,x.punch_type,new Date(x.requested_at).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"}),x.reason].join(" / ");div.append(info);const comment=document.createElement("textarea");comment.placeholder="管理者コメント";div.append(comment);for(const approve of [true,false]){const b=document.createElement("button");b.textContent=approve?"承認":"却下";b.disabled=!writes;b.onclick=()=>operation(async()=>{if(!writes)return;if(!confirm(b.textContent+"しますか？"))return;await save("admin_decide",{request_id:x.request_id,approve,comment:comment.value},true);$("status").textContent="処理完了";await pending();});div.append(b);}root.append(div);}if(!p.requests.length)root.textContent="承認待ちなし";}
+controls();
+
+let targetVersion=0;
+async function targets(){const version=++targetVersion;const select=$("existing").querySelector("select");select.replaceChildren(new Option("選択してください",""));select.disabled=true;controls();if($("mode").value!=="existing"||!$("staff").value||!$("workdate").value)return;const d=await api("correction_targets",{staff_id:$("staff").value,work_date:$("workdate").value});if(version!==targetVersion)return;for(const p of d.punches){const o=new Option(p.punch_type+" "+new Date(p.punched_at).toLocaleTimeString("ja-JP",{timeZone:"Asia/Tokyo"}),p.punch_id);o.dataset.type=p.punch_type;select.add(o);}select.disabled=false;controls();}
+for(const id of ["staff","workdate","mode"])$(id).addEventListener("change",()=>run(targets));
+$("existing").querySelector("select").addEventListener("change",controls);
+
+const selectedDays=new Set();let shiftRows=new Map(),shiftVersion=0;
+$("shiftMonth").value=$("workdate").value.slice(0,7);
+function renderShifts(){
+ const month=$("shiftMonth").value,root=$("shiftDays");root.replaceChildren();if(!/^\d{4}-\d{2}$/.test(month))return;
+ const first=new Date(month+"-01T00:00:00Z"),end=new Date(first);end.setUTCMonth(end.getUTCMonth()+1);end.setUTCDate(0);
+ for(const w of ["日","月","火","水","木","金","土"]){const t=document.createElement("small");t.textContent=w;root.append(t);}
+ for(let i=0;i<first.getUTCDay();i++)root.append(document.createElement("span"));
+ for(let i=1;i<=end.getUTCDate();i++){const d=month+"-"+String(i).padStart(2,"0"),s=shiftRows.get(d),b=document.createElement("button");b.type="button";b.style.padding="6px 0";b.style.background=selectedDays.has(d)?"#173b68":s?"#dbeafe":"white";b.style.color=selectedDays.has(d)?"white":"#173b68";b.textContent=i+(s?" ●":"");b.setAttribute("aria-pressed",String(selectedDays.has(d)));b.onclick=()=>{if(selectedDays.has(d))selectedDays.delete(d);else selectedDays.add(d);if(selectedDays.size===1&&s&&selectedDays.has(d)){$("shiftStart").value=s.start_time.slice(0,5);$("shiftEnd").value=s.end_time.slice(0,5);$("shiftType").value=s.work_type;$("shiftMemo").value=s.memo||"";}renderShifts();};root.append(b);}
+ $("shiftSelected").textContent=[...selectedDays].sort().join(" / ");$("shiftSave").disabled=!writes||!$("staff").value||!selectedDays.size;$("shiftCancel").disabled=$("shiftSave").disabled||![...selectedDays].every(d=>shiftRows.has(d));
+}
+async function loadShifts(){const version=++shiftVersion;selectedDays.clear();shiftRows.clear();renderShifts();if(!$("staff").value)return;const d=await api("shift_list",{staff_id:$("staff").value,month:$("shiftMonth").value});if(version!==shiftVersion)return;shiftRows=new Map(d.shifts.map(s=>[s.work_date,s]));renderShifts();}
+$("shiftLoad").onclick=()=>run(loadShifts);$("shiftMonth").onchange=()=>run(loadShifts);$("staff").addEventListener("change",()=>run(loadShifts));
+async function changeShifts(cancel){if(!writes||!selectedDays.size)return;if(cancel&&!confirm("選択したシフトを取消しますか？"))return;const staff=$("staff").value,month=$("shiftMonth").value,dates=[...selectedDays].sort(),start=$("shiftStart").value,end=$("shiftEnd").value,work_type=$("shiftType").value,memo=$("shiftMemo").value;const result=await save("shift_save",{staff_id:staff,dates,start,end,work_type,memo,cancel});if(!Array.isArray(result.shifts))throw Error("保存結果を確認できません");$("status").textContent=cancel?"取消完了":"シフト保存完了（"+result.shifts.length+"日）";$("shiftDone").textContent=$("status").textContent+"。スプシ・カレンダーは順次反映されます。";if(staff===$("staff").value&&month===$("shiftMonth").value){++shiftVersion;for(const s of result.shifts){if(s.cancelled)shiftRows.delete(s.work_date);else shiftRows.set(s.work_date,{shift_id:s.shift_id,work_date:s.work_date,start_time:start,end_time:end,work_type,memo});selectedDays.delete(s.work_date);}renderShifts();}}
+$("shiftSave").onclick=()=>operation(()=>changeShifts(false));$("shiftCancel").onclick=()=>operation(()=>changeShifts(true));renderShifts();
+
+$("teamMonth").value=$("workdate").value.slice(0,7);
+let teamData=null;
+function renderTeam(){
+ const root=$("teamRows");root.replaceChildren();if(!teamData)return;
+ const colors={"ピンク":"#e99aac","水色":"#85c5ed","エメラルドグリーン":"#50b79b","黄色":"#e9cb52","紫":"#a78bfa"};
+ const staff=new Map(teamData.staff.map(s=>[s.staff_id,s]));
+ const month=$("teamMonth").value,day=$("teamDate").value;
+ const days=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate();
+ for(let i=1;i<=days;i++){const date=month+"-"+String(i).padStart(2,"0");if(day&&day!==date)continue;
+ const rows=teamData.shifts.filter(s=>s.work_date===date),section=document.createElement("section"),h=document.createElement("h3");h.textContent=date+" ／ "+new Set(rows.map(s=>s.staff_id)).size+"名";section.append(h);
+ for(const s of rows){const person=staff.get(s.staff_id),p=document.createElement("p");p.style.borderLeft="6px solid "+(colors[person?.calendar_color]||"#94a3b8");p.style.paddingLeft="10px";p.textContent=[person?.display_name||s.staff_id,s.start_time.slice(0,5)+"–"+s.end_time.slice(0,5),s.work_type].join(" ／ ");section.append(p);}
+ if(!rows.length){const p=document.createElement("small");p.textContent="勤務予定なし";section.append(p);}root.append(section);}
+}
+$("teamLoad").onclick=()=>run(async()=>{if(!token)throw Error("管理者ログインが必要です");const month=$("teamMonth").value;const data=await api("team_shifts",{month},true);if(month!==$("teamMonth").value)return;teamData=data;renderTeam();});
+$("teamMonth").onchange=()=>{teamData=null;$("teamDate").value="";renderTeam();};
+$("teamDate").onchange=renderTeam;
+</script></body></html>
