@@ -173,7 +173,7 @@
 <script>
 (()=>{const url='https://tgxrnrqxafytyqfwwsag.supabase.co',publishableKey='sb_publishable_Xu-kPNJqnHFGoGb9rI5SVg_h1B2f-dW';
 const client=window.supabase.createClient(url,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnabled:true,getAccessToken:async()=>{const {data,error}=await client.auth.getSession();if(error||!data.session)return null;return data.session.access_token;}};
+window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnabled:true,testPunchEnabled:true,getAccessToken:async()=>{const {data,error}=await client.auth.getSession();if(error||!data.session)return null;return data.session.access_token;}};
 })();
 </script>
 </head>
@@ -400,7 +400,7 @@ async function attendanceToday(name){
 const punchRequests=new Map();
 async function attendancePunch(v){
  const cfg=window.GF_ATTENDANCE_CONFIG;
- if(cfg?.writeEnabled!==true)throw new Error('保存停止中（開発版）');
+ if(cfg?.testPunchEnabled!==true||v.person!=='検証専用')throw new Error('検証専用スタッフのみ打刻できます');
  await attendanceStaff();const id=staffIds.get(v.person);if(!id)throw new Error('スタッフマスターから選択してください');
  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
  const key=id+'|'+day+'|'+v.type;
@@ -623,7 +623,7 @@ function 今日の勤怠を表示する(d){
  d=d||{};$('attendanceInTime').textContent=d.inTime||'未打刻';$('attendanceOutTime').textContent=d.outTime||'未打刻';
  $('attendanceInBtn').disabled=!!d.hasIn;$('attendanceOutBtn').disabled=!d.hasIn||!!d.hasOut;
  $('breakStartBtn').disabled=!d.hasIn||!!d.hasOut||!!d.onBreak;$('breakEndBtn').disabled=!d.hasIn||!!d.hasOut||!d.onBreak;
- if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)勤怠ボタンを一時停止する();
+ if(window.GF_ATTENDANCE_CONFIG?.testPunchEnabled!==true||$('shiftPerson').value.trim()!=='検証専用')勤怠ボタンを一時停止する();
  $('breakState').textContent=d.onBreak?'☕ 休憩中（'+(d.breakStartTime||'')+'〜）':'休憩：'+(d.breakCount?'本日 '+d.breakCount+'回終了':'未開始')
 }
 let attendanceReadSeq=0;
@@ -632,7 +632,7 @@ function 今日の勤怠を読み込む(){const seq=++attendanceReadSeq,p=$('shi
 // 退勤・休憩終了だけ、サーバー通信/GPS取得の前に確認する。
 let 打刻確認待ち=null;
 function 勤怠打刻する(type){
- if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)return;
+ if(window.GF_ATTENDANCE_CONFIG?.testPunchEnabled!==true||$('shiftPerson').value.trim()!=='検証専用')return;
  const p=$('shiftPerson').value.trim();
  if(!p){show('attendanceResult','先にスタッフ名を選択してください。','err');return}
  if(打刻確認待ち)return;
