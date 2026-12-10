@@ -434,7 +434,30 @@ async function attendanceCorrection(v){
  const key=JSON.stringify(body),request_id=correctionIds.get(key)||crypto.randomUUID();correctionIds.set(key,request_id);
  const result=await attendanceApi('correction',{...body,request_id});if(!result.saved)throw new Error('申請結果を確認できません');correctionIds.delete(key);return {message:'申請しました'};
 }
-window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):key==='GF修正_スタッフ画面データ'?attendanceCorrectionHistory(args[0]):key==='GF修正_スタッフ申請する'?attendanceCorrection(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
+let adminSession=null;
+async function attendanceAdminLogin(name,password){
+ const cfg=window.GF_ATTENDANCE_CONFIG,account=cfg?.adminAccounts?.find(a=>a.name===name);
+ if(!account||!cfg?.url||!cfg?.publishableKey)throw new Error('管理者アカウント設定待ち');
+ const res=await fetch(cfg.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:cfg.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({email:account.email,password})});
+ const d=await res.json();if(!res.ok||!d.access_token||d.user?.app_metadata?.gf_attendance_admin!==true)throw new Error('管理者認証に失敗しました');
+ adminSession={token:d.access_token,expires:Date.now()+Math.min(1200,d.expires_in||1200)*1000,email:account.email};return {token:d.access_token,name};
+}
+async function attendanceAdminApi(action,body,token){
+ const cfg=window.GF_ATTENDANCE_CONFIG;
+ if(!adminSession||token!==adminSession.token||Date.now()>=adminSession.expires)throw new Error('管理者として再ログインしてください');
+ const res=await fetch(cfg.url+'/functions/v1/gf-attendance-dev',{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,...body})});
+ const d=await res.json();if(!res.ok)throw new Error(d.error||'管理者処理失敗');return d;
+}
+async function attendanceAdminList(token){
+ await attendanceStaff();const d=await attendanceAdminApi('admin_pending',{},token),names=new Map([...staffIds].map(([n,id])=>[id,n]));
+ return {items:d.requests.map(r=>({id:r.request_id,person:names.get(r.staff_id)||r.staff_id,date:r.work_date,type:r.punch_type,stamp:new Date(r.requested_at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}),reason:r.reason,requestedAt:r.submitted_at?new Date(r.submitted_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'未取得',status:r.state,punchId:r.punch_id}))};
+}
+async function attendanceAdminDecision(v){
+ if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)throw new Error('保存停止中（開発版）');
+ await attendanceAdminApi('admin_decide',{request_id:v.id,approve:v.action==='承認',comment:v.comment||''},v.token);
+ teamMonthCache.clear();全体シフト画面キャッシュ={};return {message:v.action+'しました'};
+}
+window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):key==='GF修正_スタッフ画面データ'?attendanceCorrectionHistory(args[0]):key==='GF修正_スタッフ申請する'?attendanceCorrection(args[0]):key==='GF修正_管理者候補を取得する'?Promise.resolve((window.GF_ATTENDANCE_CONFIG?.adminAccounts||[]).map(a=>a.name)):key==='GF修正_管理者ログイン'?attendanceAdminLogin(...args):key==='GF修正_管理者申請一覧'?attendanceAdminList(args[0]):key==='GF修正_管理者判断する'?attendanceAdminDecision(args[0]):key==='GF修正_管理者ログアウト'?Promise.resolve(adminSession=null):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
 </script>
 <script>
 const $=id=>document.getElementById(id);
@@ -1009,7 +1032,7 @@ function GF修正_管理者一覧UI(){
 function GF修正_管理者判断UI(r,action){
   if(!confirm(r.person+'さんの「'+r.date+' '+r.type+'」を'+action+'しますか？'+(action==='承認'?'\n承認すると、正しい時刻に修正します。':'')))return;
   let correctedTime='';
-  if(action==='承認'){correctedTime=prompt('正しい打刻時刻（HH:mm、例 08:45）',(r.stamp.match(/\b\d{1,2}:\d{2}/)||[''])[0].padStart(5,'0'));if(correctedTime===null)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(correctedTime)){alert('HH:mm形式で入力してください。');return;}}
+  // 承認は申請された時刻のまま行う。時刻変更は別途対応。
   const comment=prompt('管理者コメント（任意・300文字以内）','');
   if(comment===null)return;
   GF修正_文言('gfFixAdminMessage',action+'処理中…');
