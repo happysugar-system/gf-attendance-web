@@ -403,7 +403,20 @@ async function attendancePunch(v){
  punchRequests.delete(key);
  return {message:v.type+'しました',saved:true};
 }
-window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
+const teamMonthCache=new Map();
+async function attendanceTeam(v){
+ const base=new Date(v.baseDate+'T12:00:00Z'),start=new Date(base),end=new Date(base);
+ if(v.mode==='month'){start.setUTCDate(1);end.setUTCMonth(end.getUTCMonth()+1,0);}
+ else if(v.mode==='week'){start.setUTCDate(start.getUTCDate()-start.getUTCDay());end.setTime(start.getTime());end.setUTCDate(end.getUTCDate()+6);}
+ const dates=[];for(let d=new Date(start);d<=end;d.setUTCDate(d.getUTCDate()+1))dates.push(d.toISOString().slice(0,10));
+ const months=[...new Set(dates.map(d=>d.slice(0,7)))],today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
+ const results=await Promise.all(months.map(async month=>{let e=teamMonthCache.get(month);if(!e||Date.now()-e.at>60000){e={at:Date.now(),promise:attendanceApi('team_shifts',{month}).catch(err=>{teamMonthCache.delete(month);throw err;})};teamMonthCache.set(month,e);}return e.promise;}));
+ const colors={'ピンク':'#f8bbd0','水色':'#b3e5fc','エメラルドグリーン':'#80cbc4','黄色':'#fff59d','紫':'#ce93d8','ブラウン':'#bcaaa4'};
+ const shiftsByDate=Object.fromEntries(dates.map(d=>[d,[]]));
+ for(const data of results){const staff=new Map(data.staff.map(x=>[x.staff_id,x]));for(const x of data.shifts){if(!shiftsByDate[x.work_date])continue;const p=staff.get(x.staff_id);if(!p)continue;shiftsByDate[x.work_date].push({person:p.display_name,startTime:x.start_time.slice(0,5),endTime:x.end_time.slice(0,5),workType:x.work_type,memo:x.memo||'',color:colors[p.calendar_color]||p.calendar_color});}}
+ return {dates,today,shiftsByDate};
+}
+window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
 </script>
 <script>
 const $=id=>document.getElementById(id);
@@ -584,7 +597,7 @@ async function attendanceShiftSave(v,cancel){
  for(const d of v.dates){shiftMonthCache.delete(id+'|'+d.slice(0,7));const k=シフトキー(v.person,d);if(cancel)delete シフトキャッシュ.items[k];else シフトキャッシュ.items[k]={startTime:v.startTime,endTime:v.endTime,workType:v.workType,memo:v.memo};}
  シフトキャッシュ.byPerson[v.person]=Object.keys(シフトキャッシュ.items).filter(k=>k.startsWith(v.person+'||')).map(k=>k.split('||')[1]).sort();
  if(!cancel)シフトキャッシュ.lastByPerson[v.person]={dateKey:v.dates[v.dates.length-1],startTime:v.startTime,endTime:v.endTime,workType:v.workType};
- 全体シフト画面キャッシュ={};
+ 全体シフト画面キャッシュ={};teamMonthCache.clear();
 }
 async function シフトを一括保存する(){
  const person=シフト入力スタッフ(),dates=[...シフト選択日].sort(),startTime=$('shiftStart').value,endTime=$('shiftEnd').value,workType=$('shiftWorkType').value,memo=$('shiftMemo').value.trim();
@@ -649,7 +662,7 @@ function 確認期間移動(n){
 function 全体シフトを読み込む(force){
   const base=確認日付文字(確認基準日);
   const key=確認モード+'|'+base;
-  if(!force && 全体シフト画面キャッシュ[key]){
+  if(!force && 全体シフト画面キャッシュ[key] && Date.now()-全体シフト画面キャッシュ[key]._loadedAt<60000){
     show('confirmResult','','');
     全体シフトを描画する(全体シフト画面キャッシュ[key]);
     return;
@@ -658,7 +671,8 @@ function 全体シフトを読み込む(force){
   google.script.run
     .withSuccessHandler(res=>{
       res=res||{};
-      全体シフト画面キャッシュ[key]=res;
+      res._loadedAt=Date.now();全体シフト画面キャッシュ[key]=res;
+      if(key!==確認モード+'|'+確認日付文字(確認基準日))return;
       show('confirmResult','','');
       全体シフトを描画する(res);
     })
