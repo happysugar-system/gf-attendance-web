@@ -177,7 +177,7 @@ window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnab
 })();
 </script>
 </head>
-<body><div style="padding:12px;text-align:center;background:#fff3cd;color:#664d03;font-weight:bold">本番データ確認用・読み取り専用（保存不可）</div>
+<body><div style="padding:12px;text-align:center;background:#fff3cd;color:#664d03;font-weight:bold">本番データ確認用・読み取り専用（保存不可）</div><div id="prodStaffStatus" style="text-align:center;padding:8px"></div>
 <div class="wrap">
   <div class="title">👥 GOLD FIRST 勤怠・シフト</div>
   <div class="subTitle">打刻・シフト入力・全体確認</div>
@@ -188,7 +188,7 @@ window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnab
   <div class="card">
     <label>スタッフ</label>
     <div class="search">
-      <input id="shiftPerson" type="text" placeholder="名前を選択 / 直接入力" autocomplete="off">
+      <input id="shiftPerson" type="text" placeholder="名前を選択 / 直接入力" autocomplete="new-password" readonly inputmode="none">
       <button id="clearNameBtn" type="button" class="clearName" onclick="スタッフ名をクリアする()">×</button>
       <div class="arrow" id="shiftStaffArrow">▼</div>
       <div id="shiftStaffList" class="list"></div>
@@ -295,7 +295,7 @@ window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnab
     <div class="card">
       <label>スタッフ</label>
       <div class="search">
-        <input id="shiftInputPerson" type="text" placeholder="名前を選択 / 直接入力" autocomplete="off">
+        <input id="shiftInputPerson" type="text" placeholder="名前を選択 / 直接入力" autocomplete="new-password" readonly inputmode="none">
         <button id="clearInputNameBtn" type="button" class="clearName" onclick="入力スタッフ名をクリアする()">×</button>
         <div class="arrow" id="shiftInputStaffArrow">▼</div>
         <div id="shiftInputStaffList" class="list"></div>
@@ -381,7 +381,7 @@ async function attendanceApi(action,body={}){
  const data=await res.json();if(!res.ok)throw new Error(data.error||'通信失敗');return data;
 }
 async function attendanceStaff(){
- if(!staffPromise)staffPromise=attendanceApi('staff').then(data=>{staffIds=new Map(data.staff.map(s=>[s.display_name,s.staff_id]));return {staff:[...staffIds.keys()],shifts:{items:{},byPerson:{},lastByPerson:{}}};}).catch(e=>{staffPromise=null;throw e;});
+ if(!staffPromise)staffPromise=attendanceApi('staff').then(data=>{staffIds=new Map(data.staff.map(s=>[s.display_name,s.staff_id]));for(const id of ["shiftPerson","shiftInputPerson"]){const el=document.getElementById(id);if(el&&!staffIds.has(el.value))el.value="";}document.getElementById('prodStaffStatus').textContent='スタッフ取得：'+staffIds.size+'名';return {staff:[...staffIds.keys()],shifts:{items:{},byPerson:{},lastByPerson:{}}};}).catch(e=>{staffPromise=null;const banner=document.getElementById('prodStaffStatus');if(banner)banner.textContent='スタッフ取得失敗：'+e.message;throw e;});
  return staffPromise;
 }
 function attendanceState(punches){
@@ -539,7 +539,7 @@ function クリアボタン表示更新(){const b=$('clearNameBtn');if(b)b.class
 function スタッフ名をクリアする(){$('shiftPerson').value='';クリアボタン表示更新();打刻スタッフ変更();$('shiftPerson').focus();シフトスタッフ候補を描画する(true)}
 
 function シフトスタッフ候補を描画する(open){
- const q=$('shiftPerson'),box=$('shiftStaffList');if(!q||!box)return;const keyword=norm(q.value),list=(シフトスタッフ候補||[]).filter(n=>!keyword||norm(n).includes(keyword));box.innerHTML='';
+ const q=$('shiftPerson'),box=$('shiftStaffList');if(!q||!box)return;const keyword="",list=(シフトスタッフ候補||[]).filter(n=>!keyword||norm(n).includes(keyword));box.innerHTML='';
  if(!list.length){const n=document.createElement('div');n.className='none';n.textContent=keyword?'一致する候補がありません。この名前のまま直接登録できます。':'スタッフマスターに候補がありません。';box.appendChild(n)}
  else list.forEach(name=>{const r=document.createElement('div');r.className='row';r.innerHTML='<div class="main"></div>';r.querySelector('.main').textContent=name;r.onclick=()=>{q.value=name;クリアボタン表示更新();box.classList.remove('show');打刻スタッフ変更()};box.appendChild(r)});
  if(open)box.classList.add('show')
