@@ -230,10 +230,10 @@ window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnab
     </details>
     <details class="gfFixPanel" id="gfFixAdminPanel">
       <summary>🔐 管理者用・打刻修正の承認</summary>
-      <div class="gfFixInfo">承認者ごとのパスワードでログインします。一般スタッフの名前選択だけでは承認できません。</div>
+      <div class="gfFixInfo">検証中はシステムTOPの最高管理者権限を確認します。一般スタッフは承認できません。</div>
       <div id="gfFixLoginArea">
         <label for="gfFixAdminName">承認者名</label><select id="gfFixAdminName" autocomplete="username"><option value="">承認者を読み込み中…</option></select>
-        <label for="gfFixAdminPassword">管理者パスワード</label><input id="gfFixAdminPassword" type="password" autocomplete="current-password" placeholder="管理者専用パスワード">
+        <input id="gfFixAdminPassword" type="hidden" value=""><div class="gfFixInfo">検証中：システムTOPのログイン済み認証を使用します。</div>
         <button id="gfFixLoginBtn" type="button" class="gfFixPrimary" onclick="GF修正_管理者ログインUI()">ログイン</button>
         <button type="button" onclick="GF修正_再設定申請画面UI()">パスワードをお忘れですか？</button>
         <div id="gfFixResetRequestArea" style="display:none">
@@ -444,13 +444,13 @@ async function attendanceCorrection(v){
 }
 let adminSession=null;
 async function attendanceAdminLogin(name,password){
- const cfg=window.GF_ATTENDANCE_CONFIG,email=await cfg.getCurrentEmail();
- if(name!=='システム最高管理者（検証）'||!email)throw new Error('システムTOPにログインしてください');
- const d=await attendanceAuth('token?grant_type=password','POST',{email,password});
- if(!d.access_token)throw new Error('管理者認証失敗');
- adminSession={token:d.access_token,expires:Date.now()+Math.min(1200,d.expires_in||1200)*1000,email};
- try{await attendanceAdminApi('admin_pending',{},d.access_token);}catch(e){adminSession=null;throw e;}
- return {token:d.access_token,name};
+ const cfg=window.GF_ATTENDANCE_CONFIG;
+ if(name!=='システム最高管理者（検証）')throw new Error('承認者を選択してください');
+ const token=await cfg.getAccessToken();
+ if(!token)throw new Error('システムTOPにログインしてください');
+ adminSession={token,expires:Date.now()+1200000};
+ try{await attendanceAdminApi('admin_pending',{},token);}catch(e){adminSession=null;throw e;}
+ return {token,name};
 }
 async function attendanceAdminApi(action,body,token){
  const cfg=window.GF_ATTENDANCE_CONFIG;
@@ -1039,7 +1039,7 @@ function GF修正_承認者候補を読み込む(){
 }
 function GF修正_管理者ログインUI(){
   const name=$('gfFixAdminName').value.trim(),password=$('gfFixAdminPassword').value;
-  if(!name||!password)return GF修正_文言('gfFixAdminMessage','承認者名とパスワードを入力してください。');
+  if(!name)return GF修正_文言('gfFixAdminMessage','承認者名を選択してください。');
   const b=$('gfFixLoginBtn');b.disabled=true;GF修正_文言('gfFixAdminMessage','認証しています…');
   google.script.run.withSuccessHandler(r=>{
     b.disabled=false;GF修正_認証Token=r.token;$('gfFixAdminPassword').value='';
