@@ -173,7 +173,7 @@
 <script>
 (()=>{const url='https://tgxrnrqxafytyqfwwsag.supabase.co',publishableKey='sb_publishable_Xu-kPNJqnHFGoGb9rI5SVg_h1B2f-dW';
 const client=window.supabase.createClient(url,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnabled:true,testPunchEnabled:true,getAccessToken:async()=>{const {data,error}=await client.auth.getSession();if(error||!data.session)return null;return data.session.access_token;}};
+window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnabled:true,testPunchEnabled:true,testCorrectionEnabled:true,getAccessToken:async()=>{const {data,error}=await client.auth.getSession();if(error||!data.session)return null;return data.session.access_token;}};
 })();
 </script>
 </head>
@@ -432,7 +432,7 @@ async function attendanceCorrectionHistory(name){
  return {punches,requests:d.requests.map(r=>({date:r.work_date,type:r.punch_type,status:r.state,reason:r.reason}))};
 }
 async function attendanceCorrection(v){
- if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)throw new Error('保存停止中（開発版）');
+ if(window.GF_ATTENDANCE_CONFIG?.testCorrectionEnabled!==true||v.person!=='検証専用')throw new Error('検証専用スタッフのみ申請できます');
  await attendanceStaff();const id=staffIds.get(v.person);if(!id)throw new Error('スタッフを選択してください');
  const target=v.punchId?correctionTargets.get(v.person)?.get(v.punchId):null;
  if(v.punchId&&!target)throw new Error('対象打刻を再取得してください');
