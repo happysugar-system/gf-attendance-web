@@ -362,8 +362,17 @@
 </div>
 
 <script>
-// Preview bridge: no live data or credentials are transmitted.
-window.google={script:{get run(){let fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return ()=>chain;if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return ()=>{if(fail)Promise.resolve().then(()=>fail(new Error('接続設定待ち（開発版）')));};}});return chain;}}};
+// Attendance API adapter. Requires a verified system session.
+let staffPromise=null;
+async function attendanceStaff(){
+ const cfg=window.GF_ATTENDANCE_CONFIG;
+ if(!cfg?.url||!cfg?.publishableKey||typeof cfg.getAccessToken!=='function')throw new Error('システムTOPとの認証接続待ち');
+ const token=await cfg.getAccessToken();
+ if(!token)throw new Error('システムTOPからログインしてください');
+ if(!staffPromise)staffPromise=fetch(cfg.url+'/functions/v1/gf-attendance-dev',{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.publishableKey,Authorization:'Bearer '+token},body:JSON.stringify({action:'staff'})}).then(async res=>{const data=await res.json();if(!res.ok)throw new Error(data.error||'スタッフ取得失敗');return {staff:data.staff.map(s=>s.display_name),shifts:{items:{},byPerson:{},lastByPerson:{}}};}).catch(e=>{staffPromise=null;throw e;});
+ return staffPromise;
+}
+window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return ()=>{const task=key==='シフト初期データを取得する'?attendanceStaff():Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
 </script>
 <script>
 const $=id=>document.getElementById(id);
