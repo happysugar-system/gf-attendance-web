@@ -173,7 +173,7 @@
 <script>
 (()=>{const url='https://tgxrnrqxafytyqfwwsag.supabase.co',publishableKey='sb_publishable_Xu-kPNJqnHFGoGb9rI5SVg_h1B2f-dW';
 const client=window.supabase.createClient(url,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,getAccessToken:async()=>{const {data,error}=await client.auth.getSession();if(error||!data.session)return null;return data.session.access_token;}};
+window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnabled:true,getAccessToken:async()=>{const {data,error}=await client.auth.getSession();if(error||!data.session)return null;return data.session.access_token;}};
 })();
 </script>
 </head>
@@ -696,7 +696,7 @@ function 打刻をサーバーへ送る(type,p,loc){
 
 let shiftSaving=false;
 async function attendanceShiftSave(v,cancel){
- if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)throw new Error('保存停止中（開発版）');
+ if(window.GF_ATTENDANCE_CONFIG?.testShiftEnabled!==true||v.person!=='検証専用')throw new Error('検証専用スタッフのみ保存できます');
  await attendanceStaff();const id=staffIds.get(v.person);if(!id)throw new Error('スタッフマスターから選択してください');
  const data=await attendanceApi('shift_save',{staff_id:id,dates:v.dates,start:v.startTime,end:v.endTime,work_type:v.workType,memo:v.memo,cancel});
  if(!data.saved||!Array.isArray(data.shifts)||data.shifts.length!==v.dates.length)throw new Error('保存結果を確認できません');
