@@ -173,7 +173,7 @@
 <script>
 (()=>{const url='https://tgxrnrqxafytyqfwwsag.supabase.co',publishableKey='sb_publishable_Xu-kPNJqnHFGoGb9rI5SVg_h1B2f-dW';
 const client=window.supabase.createClient(url,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnabled:true,testPunchEnabled:true,testCorrectionEnabled:true,getAccessToken:async()=>{const {data,error}=await client.auth.getSession();if(error||!data.session)return null;return data.session.access_token;}};
+window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnabled:true,testPunchEnabled:true,testCorrectionEnabled:true,testAdminEnabled:true,getCurrentEmail:async()=>{const {data}=await client.auth.getUser();return data.user?.email||null;},getAccessToken:async()=>{const {data,error}=await client.auth.getSession();if(error||!data.session)return null;return data.session.access_token;}};
 })();
 </script>
 </head>
@@ -444,11 +444,13 @@ async function attendanceCorrection(v){
 }
 let adminSession=null;
 async function attendanceAdminLogin(name,password){
- const cfg=window.GF_ATTENDANCE_CONFIG,account=cfg?.adminAccounts?.find(a=>a.name===name);
- if(!account||!cfg?.url||!cfg?.publishableKey)throw new Error('管理者アカウント設定待ち');
- const res=await fetch(cfg.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:cfg.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({email:account.email,password})});
- const d=await res.json();if(!res.ok||!d.access_token||d.user?.app_metadata?.gf_attendance_admin!==true)throw new Error('管理者認証に失敗しました');
- adminSession={token:d.access_token,expires:Date.now()+Math.min(1200,d.expires_in||1200)*1000,email:account.email};return {token:d.access_token,name};
+ const cfg=window.GF_ATTENDANCE_CONFIG,email=await cfg.getCurrentEmail();
+ if(name!=='システム最高管理者（検証）'||!email)throw new Error('システムTOPにログインしてください');
+ const d=await attendanceAuth('token?grant_type=password','POST',{email,password});
+ if(!d.access_token)throw new Error('管理者認証失敗');
+ adminSession={token:d.access_token,expires:Date.now()+Math.min(1200,d.expires_in||1200)*1000,email};
+ try{await attendanceAdminApi('admin_pending',{},d.access_token);}catch(e){adminSession=null;throw e;}
+ return {token:d.access_token,name};
 }
 async function attendanceAdminApi(action,body,token){
  const cfg=window.GF_ATTENDANCE_CONFIG;
@@ -461,8 +463,8 @@ async function attendanceAdminList(token){
  return {items:d.requests.map(r=>({id:r.request_id,person:names.get(r.staff_id)||r.staff_id,date:r.work_date,type:r.punch_type,stamp:new Date(r.requested_at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}),reason:r.reason,requestedAt:r.submitted_at?new Date(r.submitted_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'未取得',status:r.state,punchId:r.punch_id}))};
 }
 async function attendanceAdminDecision(v){
- if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)throw new Error('保存停止中（開発版）');
- await attendanceAdminApi('admin_decide',{request_id:v.id,approve:v.action==='承認',comment:v.comment||'',corrected_at:v.action==='承認'?v.workDate+'T'+v.correctedTime+':00+09:00':null},v.token);
+ if(window.GF_ATTENDANCE_CONFIG?.testAdminEnabled!==true)throw new Error('保存停止中（開発版）');
+ await attendanceAdminApi('admin_decide',{request_id:v.id,approve:v.action==='承認',comment:v.comment||'',corrected_at:v.action==='承認'&&v.correctedTime?v.workDate+'T'+v.correctedTime+':00+09:00':null},v.token);
  teamMonthCache.clear();全体シフト画面キャッシュ={};return {message:v.action+'しました'};
 }
 async function attendanceAuth(path,method,body,token){
@@ -524,7 +526,7 @@ async function attendanceEmailChange(v){
  await attendanceAuth('user?redirect_to='+encodeURIComponent(attendanceRedirect),'PUT',{email:v.email},fresh.access_token);
  return {challenge:'',message:'確認メールを送信しました。旧・新メールアドレスに届く確認リンクをご確認ください。変更後は管理者ログイン設定の更新が必要です。'};
 }
-window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):key==='GF修正_スタッフ画面データ'?attendanceCorrectionHistory(args[0]):key==='GF修正_スタッフ申請する'?attendanceCorrection(args[0]):key==='GF修正_管理者候補を取得する'?Promise.resolve((window.GF_ATTENDANCE_CONFIG?.adminAccounts||[]).map(a=>a.name)):key==='GF修正_管理者ログイン'?attendanceAdminLogin(...args):key==='GF修正_管理者申請一覧'?attendanceAdminList(args[0]):key==='GF修正_管理者判断する'?attendanceAdminDecision(args[0]):key==='GF修正_管理者ログアウト'?Promise.resolve(adminSession=null):key==='GF修正_管理者パスワードを変更する'?attendanceAdminPassword(args[0]):key==='GF修正_管理者メール状態'?attendanceAdminEmailState(args[0]):key==='GF修正_再設定メール送信'?attendanceRecoverySend(args[0]):key==='GF修正_再設定パスワード確定'?attendanceRecoveryFinish(args[0]):key==='GF修正_管理者メール登録コード送信'?attendanceEmailChange(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
+window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):key==='GF修正_スタッフ画面データ'?attendanceCorrectionHistory(args[0]):key==='GF修正_スタッフ申請する'?attendanceCorrection(args[0]):key==='GF修正_管理者候補を取得する'?Promise.resolve(['システム最高管理者（検証）']):key==='GF修正_管理者ログイン'?attendanceAdminLogin(...args):key==='GF修正_管理者申請一覧'?attendanceAdminList(args[0]):key==='GF修正_管理者判断する'?attendanceAdminDecision(args[0]):key==='GF修正_管理者ログアウト'?Promise.resolve(adminSession=null):key==='GF修正_管理者パスワードを変更する'?attendanceAdminPassword(args[0]):key==='GF修正_管理者メール状態'?attendanceAdminEmailState(args[0]):key==='GF修正_再設定メール送信'?attendanceRecoverySend(args[0]):key==='GF修正_再設定パスワード確定'?attendanceRecoveryFinish(args[0]):key==='GF修正_管理者メール登録コード送信'?attendanceEmailChange(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
 </script>
 <script>
 const $=id=>document.getElementById(id);
@@ -1087,7 +1089,7 @@ function GF修正_管理者一覧UI(){
       const reason=document.createElement('div');reason.textContent='申請理由：'+r.reason;div.appendChild(reason);
       const when=document.createElement('div');when.textContent='申請日時：'+r.requestedAt;div.appendChild(when);
       const yes=document.createElement('button');yes.type='button';yes.className='gfFixPrimary';yes.textContent=r.status==='承認済'?'承認済み打刻を復旧':(r.punchId?'承認（時刻修正）':'承認（打刻追加）');
-      yes.onclick=()=>GF修正_管理者判断UI(r,'承認');div.appendChild(yes);
+      yes.textContent='申請時刻で承認';yes.onclick=()=>GF修正_管理者判断UI(r,'承認');div.appendChild(yes);const edit=document.createElement('button');edit.type='button';edit.textContent='時刻を変更して承認';edit.onclick=()=>GF修正_管理者判断UI(r,'承認',true);div.appendChild(edit);
       const no=document.createElement('button');no.type='button';no.className='gfFixDanger';no.textContent='却下';
       no.onclick=()=>GF修正_管理者判断UI(r,'却下');if(r.status!=='承認済')div.appendChild(no);
       list.appendChild(div);
@@ -1096,10 +1098,10 @@ function GF修正_管理者一覧UI(){
     GF修正_文言('gfFixAdminMessage','未処理・復旧対象：'+items.length+'件');
   }).withFailureHandler(e=>GF修正_文言('gfFixAdminMessage','確認エラー：'+GF修正_エラー文(e))).GF修正_管理者申請一覧(GF修正_認証Token);
 }
-function GF修正_管理者判断UI(r,action){
+function GF修正_管理者判断UI(r,action,edit=false){
   if(!confirm(r.person+'さんの「'+r.date+' '+r.type+'」を'+action+'しますか？'+(action==='承認'?'\n承認すると、正しい時刻に修正します。':'')))return;
   let correctedTime='';
-  if(action==='承認'){correctedTime=prompt('正しい打刻時刻（HH:mm）',(r.stamp.match(/\d{1,2}:\d{2}/)||[''])[0].padStart(5,'0'));if(correctedTime===null)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(correctedTime)){alert('HH:mm形式で入力してください。');return;}}
+  if(action==='承認'&&edit){correctedTime=prompt('正しい打刻時刻（HH:mm）',(r.stamp.match(/\d{1,2}:\d{2}/)||[''])[0].padStart(5,'0'));if(correctedTime===null)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(correctedTime)){alert('HH:mm形式で入力してください。');return;}}
   const comment=prompt('管理者コメント（任意・300文字以内）','');
   if(comment===null)return;
   GF修正_文言('gfFixAdminMessage',action+'処理中…');
