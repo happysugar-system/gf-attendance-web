@@ -445,11 +445,11 @@ async function attendanceCorrection(v){
 let adminSession=null;
 async function attendanceAdminLogin(name,password){
  const cfg=window.GF_ATTENDANCE_CONFIG;
- if(name!=='検証専用管理者')throw new Error('承認者を選択してください');
+ if(!['検証専用管理者','社長'].includes(name))throw new Error('承認者を選択してください');
  const token=await cfg.getAccessToken();
  if(!token)throw new Error('システムTOPにログインしてください');
- adminSession={token,expires:Date.now()+1200000};
- try{await attendanceAdminApi('admin_pending',{},token);}catch(e){adminSession=null;throw e;}
+ adminSession={token,name,expires:Date.now()+1200000};
+ try{await attendanceAdminApi(name==='社長'?'admin_verify':'admin_pending',{},token);}catch(e){adminSession=null;throw e;}
  return {token,name};
 }
 async function attendanceAdminApi(action,body,token){
@@ -459,6 +459,7 @@ async function attendanceAdminApi(action,body,token){
  const d=await res.json();if(!res.ok)throw new Error(d.error||'管理者処理失敗');return d;
 }
 async function attendanceAdminList(token){
+ if(adminSession?.name==='社長'){await attendanceAdminApi('admin_verify',{},token);return {items:[]};}
  await attendanceStaff();const d=await attendanceAdminApi('admin_pending',{},token),names=new Map([...staffIds].map(([n,id])=>[id,n]));
  return {items:d.requests.map(r=>({id:r.request_id,person:names.get(r.staff_id)||r.staff_id,date:r.work_date,type:r.punch_type,stamp:new Date(r.requested_at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}),reason:r.reason,requestedAt:r.submitted_at?new Date(r.submitted_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'未取得',status:r.state,punchId:r.punch_id}))};
 }
@@ -526,7 +527,7 @@ async function attendanceEmailChange(v){
  await attendanceAuth('user?redirect_to='+encodeURIComponent(attendanceRedirect),'PUT',{email:v.email},fresh.access_token);
  return {challenge:'',message:'確認メールを送信しました。旧・新メールアドレスに届く確認リンクをご確認ください。変更後は管理者ログイン設定の更新が必要です。'};
 }
-window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):key==='GF修正_スタッフ画面データ'?attendanceCorrectionHistory(args[0]):key==='GF修正_スタッフ申請する'?attendanceCorrection(args[0]):key==='GF修正_管理者候補を取得する'?Promise.resolve(['検証専用管理者']):key==='GF修正_管理者ログイン'?attendanceAdminLogin(...args):key==='GF修正_管理者申請一覧'?attendanceAdminList(args[0]):key==='GF修正_管理者判断する'?attendanceAdminDecision(args[0]):key==='GF修正_管理者ログアウト'?Promise.resolve(adminSession=null):key==='GF修正_管理者パスワードを変更する'?attendanceAdminPassword(args[0]):key==='GF修正_管理者メール状態'?attendanceAdminEmailState(args[0]):key==='GF修正_再設定メール送信'?attendanceRecoverySend(args[0]):key==='GF修正_再設定パスワード確定'?attendanceRecoveryFinish(args[0]):key==='GF修正_管理者メール登録コード送信'?attendanceEmailChange(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
+window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):key==='GF修正_スタッフ画面データ'?attendanceCorrectionHistory(args[0]):key==='GF修正_スタッフ申請する'?attendanceCorrection(args[0]):key==='GF修正_管理者候補を取得する'?Promise.resolve(['社長','検証専用管理者']):key==='GF修正_管理者ログイン'?attendanceAdminLogin(...args):key==='GF修正_管理者申請一覧'?attendanceAdminList(args[0]):key==='GF修正_管理者判断する'?attendanceAdminDecision(args[0]):key==='GF修正_管理者ログアウト'?Promise.resolve(adminSession=null):key==='GF修正_管理者パスワードを変更する'?attendanceAdminPassword(args[0]):key==='GF修正_管理者メール状態'?attendanceAdminEmailState(args[0]):key==='GF修正_再設定メール送信'?attendanceRecoverySend(args[0]):key==='GF修正_再設定パスワード確定'?attendanceRecoveryFinish(args[0]):key==='GF修正_管理者メール登録コード送信'?attendanceEmailChange(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
 </script>
 <script>
 const $=id=>document.getElementById(id);
