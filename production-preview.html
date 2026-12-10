@@ -188,7 +188,7 @@ window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnab
   <div class="card">
     <label>スタッフ</label>
     <div class="search">
-      <input id="shiftPerson" type="text" placeholder="名前を選択 / 直接入力" autocomplete="new-password" readonly inputmode="none">
+      <input id="shiftPerson" type="text" placeholder="スタッフ名を選択" autocomplete="new-password" readonly inputmode="none">
       <button id="clearNameBtn" type="button" class="clearName" onclick="スタッフ名をクリアする()">×</button>
       <div class="arrow" id="shiftStaffArrow">▼</div>
       <div id="shiftStaffList" class="list"></div>
@@ -295,7 +295,7 @@ window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnab
     <div class="card">
       <label>スタッフ</label>
       <div class="search">
-        <input id="shiftInputPerson" type="text" placeholder="名前を選択 / 直接入力" autocomplete="new-password" readonly inputmode="none">
+        <input id="shiftInputPerson" type="text" placeholder="スタッフ名を選択" autocomplete="new-password" readonly inputmode="none">
         <button id="clearInputNameBtn" type="button" class="clearName" onclick="入力スタッフ名をクリアする()">×</button>
         <div class="arrow" id="shiftInputStaffArrow">▼</div>
         <div id="shiftInputStaffList" class="list"></div>
@@ -997,7 +997,7 @@ function GF修正_スタッフ読込(){
       const o=document.createElement('option');o.value=p.id;
       o.textContent=p.date+' '+p.type+' '+p.stamp;select.appendChild(o);
     });
-    if(!GF修正_申請候補.length){const o=document.createElement('option');o.textContent='過去14日以内の有効な打刻はありません';select.appendChild(o);}
+    if(!GF修正_申請候補.length){const o=document.createElement('option');o.textContent='直近40日間の有効な打刻はありません';select.appendChild(o);}
     const history=$('gfFixStaffHistory');history.replaceChildren();
     (data.requests||[]).forEach(r=>{
       const div=document.createElement('div');div.className='gfFixEntry';
@@ -1198,6 +1198,15 @@ document.addEventListener('DOMContentLoaded',async()=>{
  const button=document.createElement('button');button.type='button';button.textContent='GPSサーバー診断';const result=document.createElement('pre');result.style.whiteSpace='pre-wrap';panel.append(button,result);document.body.prepend(panel);
  button.onclick=async()=>{button.disabled=true;result.textContent='確認中…';try{const token=await cfg.getAccessToken();if(!token)throw Error('TOPにログインしてください');const res=await fetch(cfg.url+'/functions/v1/gf-attendance-prod',{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.publishableKey,Authorization:'Bearer '+token},body:JSON.stringify({action:'gps_verify'})});const data=await res.json();result.textContent=JSON.stringify(data,null,2);}catch(e){result.textContent=e.message;}finally{button.disabled=false;}};
 });
+</script>
+<script>
+(function(){
+ const fmt=d=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(d);
+ const date=document.getElementById('gfFixDate');
+ function bounds(){const now=Date.now();date.min=fmt(new Date(now-39*86400000));date.max=fmt(new Date(now));if(date.value&&(date.value<date.min||date.value>date.max))date.value='';}
+ bounds();date.addEventListener('focus',bounds);date.addEventListener('change',bounds);
+ const hint=document.createElement('div');hint.className='hint';hint.textContent='修正申請は今日を含む直近40日間が対象です。';date.insertAdjacentElement('afterend',hint);
+})();
 </script>
 </body>
 </html>
