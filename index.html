@@ -217,10 +217,11 @@ window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnab
       <summary>📝 打刻忘れ・時刻間違い（修正申請）</summary>
       <div class="gfFixInfo">スタッフ名を選んで「打刻一覧を表示」を押してください。修正は管理者の承認後に反映されます。</div>
       <button type="button" onclick="GF修正_スタッフ読込()">打刻一覧を表示</button>
-      <label for="gfFixMode">申請種類</label><select id="gfFixMode" onchange="$('gfFixMissing').style.display=this.value==='missing'?'block':'none'"><option value="existing">既存打刻の修正</option><option value="missing">打刻忘れ</option></select>
+      <label for="gfFixMode">申請種類</label><select id="gfFixMode" onchange="$('gfFixMissing').style.display=this.value==='missing'?'block':'none';$('gfFixExisting').style.display=this.value==='existing'?'block':'none'"><option value="existing">既存打刻の修正</option><option value="missing">打刻忘れ</option></select>
       <div id="gfFixMissing" style="display:none"><label for="gfFixDate">勤務日</label><input id="gfFixDate" type="date"><label for="gfFixType">打刻種別</label><select id="gfFixType"><option>出勤</option><option>退勤</option><option>休憩開始</option><option>休憩終了</option></select><label for="gfFixTime">実際の時刻</label><input id="gfFixTime" type="time"></div>
-      <label for="gfFixPunchSelect">修正したい打刻</label>
+      <div id="gfFixExisting"><label for="gfFixPunchSelect">修正したい打刻</label>
       <select id="gfFixPunchSelect"><option value="">先に打刻一覧を表示してください</option></select>
+      <label for="gfFixCorrectedTime">修正後の時刻</label><input id="gfFixCorrectedTime" type="time"></div>
       <label for="gfFixReason">間違えた理由</label>
       <textarea id="gfFixReason" placeholder="例：まだ勤務中なのに退勤を押してしまいました"></textarea>
       <button id="gfFixSendBtn" type="button" class="gfFixPrimary" onclick="GF修正_申請送信()">修正を申請する</button>
@@ -991,7 +992,7 @@ function GF修正_スタッフ読込(){
     const opt=document.createElement('option');opt.value='';opt.textContent='修正する打刻を選択';select.appendChild(opt);
     GF修正_申請候補.forEach(p=>{
       const o=document.createElement('option');o.value=p.id;
-      o.textContent=p.date+' '+p.type+' '+p.stamp+'（'+p.id+'）';select.appendChild(o);
+      o.textContent=p.date+' '+p.type+' '+p.stamp;select.appendChild(o);
     });
     if(!GF修正_申請候補.length){const o=document.createElement('option');o.textContent='過去14日以内の有効な打刻はありません';select.appendChild(o);}
     const history=$('gfFixStaffHistory');history.replaceChildren();
@@ -1001,18 +1002,18 @@ function GF修正_スタッフ読込(){
       history.appendChild(div);
     });
     if(!(data.requests||[]).length)history.textContent='申請履歴はありません。';
-    GF修正_文言('gfFixStaffMessage','対象の打刻を選び、理由を入力してください。');
+    GF修正_文言('gfFixStaffMessage','対象の打刻と修正後の時刻、理由を入力してください。');
   }).withFailureHandler(e=>GF修正_文言('gfFixStaffMessage','読み込みエラー：'+GF修正_エラー文(e))).GF修正_スタッフ画面データ(person);
 }
 function GF修正_申請送信(){
   const person=$('shiftPerson').value.trim(),missing=$('gfFixMode').value==='missing',punchId=missing?'':$('gfFixPunchSelect').value,reason=$('gfFixReason').value.trim();
-  if(!person||(!missing&&!punchId)||(missing&&(!$('gfFixDate').value||!$('gfFixTime').value))||reason.length<4)return GF修正_文言('gfFixStaffMessage','スタッフ・対象打刻・4文字以上の理由を入力してください。');
+  if(!person||(!missing&&(!punchId||!$('gfFixCorrectedTime').value))||(missing&&(!$('gfFixDate').value||!$('gfFixTime').value))||reason.length<4)return GF修正_文言('gfFixStaffMessage','スタッフ・対象打刻・修正時刻・4文字以上の理由を入力してください。');
   if(!confirm('この打刻の修正を管理者に申請しますか？'))return;
   const b=$('gfFixSendBtn');b.disabled=true;GF修正_文言('gfFixStaffMessage','申請しています…');
   google.script.run.withSuccessHandler(r=>{
-    b.disabled=false;$('gfFixReason').value='';GF修正_文言('gfFixStaffMessage',r.message||'申請しました');
+    b.disabled=false;$('gfFixReason').value='';$('gfFixCorrectedTime').value='';$('gfFixTime').value='';GF修正_文言('gfFixStaffMessage',r.message||'申請しました');
     GF修正_スタッフ読込();
-  }).withFailureHandler(e=>{b.disabled=false;GF修正_文言('gfFixStaffMessage','申請エラー：'+GF修正_エラー文(e));}).GF修正_スタッフ申請する({person,punchId,reason,date:$('gfFixDate').value,type:$('gfFixType').value,time:$('gfFixTime').value});
+  }).withFailureHandler(e=>{b.disabled=false;GF修正_文言('gfFixStaffMessage','申請エラー：'+GF修正_エラー文(e));}).GF修正_スタッフ申請する({person,punchId,reason,date:$('gfFixDate').value,type:$('gfFixType').value,time:missing?$('gfFixTime').value:$('gfFixCorrectedTime').value});
 }
 function GF修正_承認者候補を読み込む(){
   const select=$('gfFixAdminName');
