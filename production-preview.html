@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>GOLD FIRST シフト管理</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f4f7fb;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans JP",sans-serif;color:#1f2937}
+    .wrap{max-width:650px;margin:auto;padding:22px 14px 50px}
+    .title{font-size:26px;font-weight:900;margin:0 0 6px}.subTitle{font-size:14px;color:#64748b;margin-bottom:18px}
+    .card{background:#fff;border-radius:18px;padding:20px;box-shadow:0 3px 14px rgba(0,0,0,.06)}
+    label{display:block;font-weight:700;margin:17px 0 8px}.search{position:relative}
+    .search input{width:100%;height:55px;border:1px solid #cbd5e1;border-radius:13px;padding:0 92px 0 14px;font-size:17px}
+    .clearName{display:flex;position:absolute;right:48px;top:8px;width:39px;height:39px;border:0;border-radius:50%;background:#e2e8f0;color:#334155;font-size:22px;font-weight:800;cursor:pointer;align-items:center;justify-content:center}
+    .clearName.show{display:flex}
+    .arrow{position:absolute;right:0;top:0;width:50px;height:55px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .list{display:none;position:absolute;z-index:100;left:0;right:0;top:59px;max-height:290px;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:13px;box-shadow:0 8px 24px rgba(0,0,0,.14)}.list.show{display:block}
+    .row{padding:13px 14px;border-bottom:1px solid #eef2f7;cursor:pointer}.main{font-size:17px;font-weight:800}.none{padding:15px;color:#64748b}
+    .hint{font-size:13px;color:#64748b;margin-top:7px;line-height:1.55}
+    .attendanceBox{margin:18px 0 22px;padding:16px;border:1px solid #dbe4ef;border-radius:15px;background:#f8fafc}
+    .attendanceTitle{font-size:18px;font-weight:900;margin-bottom:10px}
+    .attendanceStatus{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+    .attendanceItem{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px}.attendanceLabel{font-size:12px;color:#64748b;margin-bottom:4px}.attendanceTime{font-size:18px;font-weight:900}
+    .attendanceBtns,.breakBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.breakBtns{margin-top:10px}
+    .punchBtn{border:0;border-radius:13px;padding:15px 8px;font-size:16px;font-weight:900;cursor:pointer}.punchBtn:disabled{opacity:.4;cursor:not-allowed}
+    .punchIn{background:#dcfce7;color:#166534}.punchOut{background:#fee2e2;color:#991b1b}
+    .breakStart{background:#fef3c7;color:#92400e}.breakEnd{background:#e0e7ff;color:#3730a3}
+    .breakState{margin-top:10px;padding:10px 12px;background:#fff;border:1px solid #e2e8f0;border-radius:11px;font-size:13px;color:#475569}
+    .locationNote{font-size:12px;color:#64748b;margin-top:10px;line-height:1.55}
+    .result{display:none;margin-top:16px;padding:14px;border-radius:11px;line-height:1.65;white-space:pre-wrap}.ok{display:block;background:#eef8f0}.err{display:block;background:#fff0f0}.wait{display:block;background:#f2f4f7}
+    .shiftMonthBar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 12px}.shiftMonthBtn{border:1px solid #cbd5e1;background:#fff;border-radius:12px;padding:10px 12px;font-size:14px;cursor:pointer}
+    .shiftCalendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:18px}.shiftCalHead{text-align:center;font-size:12px;color:#64748b;padding:4px 0}
+    .shiftDay{position:relative;border:1px solid #e2e8f0;background:#fff;border-radius:10px;min-height:48px;padding:6px 3px;font-size:14px;text-align:center;cursor:pointer}.shiftDay.today{outline:2px solid #94a3b8}.shiftDay.hasShift::after{content:'●';display:block;font-size:11px;line-height:11px;margin-top:3px}.shiftDay.multiSelected{background:#dcfce7;border-color:#16a34a;font-weight:700}.shiftDay.multiSelected::before{content:'✓';position:absolute;right:5px;top:3px;font-size:11px}.shiftDay.blank{border:none;background:transparent}
+    .shiftSelectedDates{margin:12px 0;padding:12px;border-radius:12px;background:#f8fafc;font-size:14px;line-height:1.6}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    input[type=time],textarea{width:100%;border:1px solid #cbd5e1;border-radius:13px;font-size:17px;background:#fff;color:#1f2937}input[type=time]{height:55px;padding:0 14px}textarea{min-height:90px;padding:13px 14px;resize:vertical}
+    .submit{width:100%;margin-top:22px;border:0;border-radius:13px;padding:16px;font-size:16px;font-weight:800;background:#256f3a;color:#fff;cursor:pointer}.submit:disabled{opacity:.45}.backBtn{border:0;background:transparent;color:#256f3a;font-weight:800;font-size:14px;padding:12px 0;cursor:pointer}
+
+    .appPage{display:none}.appPage.active{display:block}
+    .bottomNavSpacer{height:92px}
+    .bottomNav{position:fixed;left:0;right:0;bottom:0;z-index:500;background:#fff;border-top:1px solid #dbe4ef;display:grid;grid-template-columns:repeat(3,1fr);padding:7px max(7px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));box-shadow:0 -4px 18px rgba(15,23,42,.08)}
+    .navBtn{border:0;background:transparent;border-radius:12px;padding:8px 3px;color:#64748b;font-size:12px;font-weight:800;cursor:pointer}.navBtn span{display:block;font-size:22px;line-height:25px;margin-bottom:2px}.navBtn.active{background:#eef8f0;color:#166534}
+    .pageHeading{font-size:22px;font-weight:900;margin:0 0 4px}.pageSub{font-size:13px;color:#64748b;margin-bottom:16px}
+    .confirmTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}.confirmTab{border:1px solid #cbd5e1;background:#fff;border-radius:11px;padding:11px 4px;font-weight:800;color:#475569}.confirmTab.active{background:#1f2937;color:#fff;border-color:#1f2937}
+    .confirmMove{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 14px}.confirmMove button{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:9px 12px;font-weight:700}.confirmRange{font-weight:900;text-align:center;font-size:15px}
+    .dayCard{border:1px solid #dbe4ef;border-radius:15px;background:#fff;margin:10px 0;overflow:hidden}.dayHead{padding:11px 13px;background:#f8fafc;font-weight:900;border-bottom:1px solid #e2e8f0}.dayHead.todayHead{background:#eef8f0;color:#166534}
+    .shiftConfirmRow{padding:12px 13px;border-bottom:1px solid #eef2f7}.shiftConfirmRow:last-child{border-bottom:0}.shiftConfirmMain{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.shiftConfirmName{font-weight:900;font-size:16px}.shiftConfirmTime{font-weight:800}.workBadge,.statusBadge{font-size:11px;border-radius:999px;padding:4px 7px;font-weight:800}.workBadge{background:#eef2ff;color:#3730a3}.statusBadge{background:#f1f5f9;color:#475569}.status-in{background:#dcfce7;color:#166534}.status-break{background:#fef3c7;color:#92400e}.status-out{background:#fee2e2;color:#991b1b}
+    .confirmMemo{font-size:12px;color:#64748b;margin-top:5px}.emptyDay{padding:13px;color:#94a3b8;font-size:13px}
+
+
+    /* ===== シフト確認：TimeTree風 月間カレンダー ===== */
+    .ttCalendar{border:1px solid #dbe4ef;border-radius:16px;overflow:hidden;background:#fff}
+    .ttWeekHead{display:grid;grid-template-columns:repeat(7,1fr);background:#f8fafc;border-bottom:1px solid #e2e8f0}
+    .ttWeekHead div{text-align:center;padding:8px 1px;font-size:11px;font-weight:800;color:#64748b}
+    .ttWeekHead div:first-child{color:#dc2626}.ttWeekHead div:last-child{color:#2563eb}
+    .ttGrid{display:grid;grid-template-columns:repeat(7,1fr)}
+    .ttDay{position:relative;min-width:0;min-height:92px;border-right:1px solid #eef2f7;border-bottom:1px solid #eef2f7;background:#fff;padding:4px 2px;cursor:pointer;overflow:hidden}
+    .ttDay:nth-child(7n){border-right:0}.ttDay.outside{background:#f8fafc;color:#cbd5e1}
+    .ttDay.today{background:#f0fdf4}.ttDay.selected{outline:2px solid #16a34a;outline-offset:-2px}
+    .ttDayTap{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;cursor:pointer;z-index:1}.ttDate{position:relative;z-index:2;pointer-events:none;width:27px;height:27px;margin:0 auto 3px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:12px;font-weight:800}
+    .ttDay.sun .ttDate{color:#dc2626}.ttDay.sat .ttDate{color:#2563eb}.ttDay.today .ttDate{background:#166534;color:#fff}
+    .ttEvent{position:relative;z-index:2;pointer-events:none;display:block;width:100%;border:0;border-radius:4px;margin:2px 0 0;padding:3px 3px;text-align:left;font-size:9px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#dcfce7;color:#166534}
+    .ttEvent.out{background:#dbeafe;color:#1d4ed8}.ttEvent.direct{background:#fef3c7;color:#92400e}.ttEvent.return{background:#fce7f3;color:#9d174d}
+    .ttMore{position:relative;z-index:2;pointer-events:none;font-size:9px;font-weight:800;color:#64748b;padding:2px 3px}
+    .ttHint{text-align:center;color:#64748b;font-size:12px;margin:10px 0 2px}
+    .ttDetailBackdrop{display:none;position:fixed;z-index:850;inset:0;background:rgba(15,23,42,.35)}
+    .ttDetailBackdrop.show{display:block}
+    .ttDetailSheet{position:fixed;z-index:900;left:10px;right:10px;bottom:86px;max-height:58%;overflow:auto;background:#fff;border-radius:20px;padding:16px;box-shadow:0 14px 45px rgba(15,23,42,.25)}
+    .ttDetailTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+    .ttDetailTitle{font-size:19px;font-weight:900}.ttClose{width:42px;height:42px;border:0;border-radius:50%;background:#f1f5f9;color:#334155;font-size:22px;font-weight:900}
+    .ttDetailRow{padding:13px 2px;border-top:1px solid #eef2f7}.ttDetailMain{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .ttDetailName{font-size:16px;font-weight:900}.ttDetailTime{font-weight:800}.ttNoShift{padding:18px 4px;color:#94a3b8;text-align:center}
+
+    @media(max-width:430px){.two{grid-template-columns:1fr}.ttDay{min-height:84px}.ttEvent{font-size:8.5px}}
+
+    /* シフト確認はスマホ画面を広く使う（他の2画面は従来のまま） */
+    body.shiftFull .wrap{max-width:none;padding:0 0 92px}
+    body.shiftFull .wrap>.title,body.shiftFull .wrap>.subTitle{display:none}
+    body.shiftFull #pageConfirm>.pageHeading{font-size:18px;margin:0;padding:12px 14px 0}
+    body.shiftFull #pageConfirm>.pageSub{display:none}
+    body.shiftFull #pageConfirm>.card{padding:8px 0 0;border-radius:0;box-shadow:none}
+    body.shiftFull .confirmTabs{margin:0 12px 7px;gap:6px}
+    body.shiftFull .confirmTab{padding:8px 4px;border-radius:9px}
+    body.shiftFull .confirmMove{margin:0 12px 8px}
+    body.shiftFull .confirmMove button{padding:7px 12px}
+    body.shiftFull .confirmRange{font-size:17px}
+    body.shiftFull .ttCalendar{border-radius:0;border-left:0;border-right:0}
+    body.shiftFull .ttWeekHead div{padding:7px 0}
+    body.shiftFull .ttGrid{grid-template-rows:repeat(var(--tt-weeks,5),minmax(0,1fr));height:max(470px,calc(100dvh - 300px))}
+    body.shiftFull .ttDay{min-height:0;padding:3px 2px}
+    body.shiftFull .ttDate{width:25px;height:25px;font-size:13px;margin-bottom:2px}
+    body.shiftFull .ttEvent{font-size:clamp(8px,2.3vw,11px);padding:3px 2px}
+    body.shiftFull .ttHint{padding-bottom:8px}
+    body.shiftFull #confirmResult{margin:5px 12px}
+    @media(min-width:720px){
+      body.shiftFull .wrap{max-width:1100px;margin:auto}
+      body.shiftFull .ttGrid{height:max(550px,calc(100dvh - 300px))}
+      body.shiftFull .ttEvent{font-size:12px}
+    }
+
+
+    /* 月間カレンダーを表示領域いっぱいにする */
+    body.shiftFull{background:#fff}
+    body.shiftFull .wrap{width:100%;max-width:none;margin:0;padding:0 0 calc(66px + env(safe-area-inset-bottom))}
+    body.shiftFull .wrap>.title,body.shiftFull .wrap>.subTitle{display:none}
+    body.shiftFull #pageConfirm>.pageHeading,body.shiftFull #pageConfirm>.pageSub{display:none}
+    body.shiftFull #pageConfirm>.card{padding:0;border-radius:0;box-shadow:none}
+    body.shiftFull .confirmTabs{margin:0;padding:5px 8px 4px;gap:5px}
+    body.shiftFull .confirmTab{padding:7px 3px;border-radius:8px;font-size:13px}
+    body.shiftFull .confirmMove{margin:0;padding:3px 8px 6px;gap:4px}
+    body.shiftFull .confirmMove button{padding:6px 13px;min-width:43px;min-height:35px}
+    body.shiftFull .confirmRange{font-size:18px}
+    body.shiftFull .ttCalendar{border-radius:0;border-left:0;border-right:0}
+    body.shiftFull .ttWeekHead div{padding:5px 0;font-size:12px}
+    body.shiftFull .ttGrid{height:calc(100dvh - 206px - env(safe-area-inset-bottom));min-height:390px;grid-template-rows:repeat(var(--tt-weeks,5),minmax(0,1fr))}
+    body.shiftFull .ttDay{min-height:0;padding:3px 2px}
+    body.shiftFull .ttDate{width:26px;height:26px;font-size:13px;margin-bottom:3px}
+    body.shiftFull .ttEvent{font-size:clamp(8px,2.5vw,12px);padding:3px 2px}
+    body.shiftFull .ttHint{display:none}
+    body.shiftFull #confirmResult{margin:4px 8px}
+    /* タップ時は下からではなく画面の前面に詳細を重ねる */
+    .ttDetailBackdrop{z-index:1200;background:rgba(15,23,42,.60);backdrop-filter:blur(2px)}
+    .ttDetailSheet{z-index:1201;left:12px;right:12px;top:50%;bottom:auto;transform:translateY(-50%);max-height:calc(100dvh - 75px);overflow-y:auto;padding:18px;border-radius:20px;box-shadow:0 20px 70px rgba(0,0,0,.3)}
+    .ttDetailTitle{font-size:20px}
+    .ttDetailRow{padding:16px 3px}
+    .ttDetailName{font-size:18px}
+    .ttDetailTime{font-size:16px}
+    @media(min-width:720px){
+      body.shiftFull .wrap{max-width:none}
+      body.shiftFull .ttGrid{height:calc(100dvh - 206px);min-height:490px}
+      body.shiftFull .ttEvent{font-size:12px}
+      .ttDetailSheet{left:50%;right:auto;width:min(520px,calc(100% - 24px));transform:translate(-50%,-50%)}
+    }
+
+  
+    /* スタッフ別の色ラベル：今日・今週・月間詳細 */
+    .shiftConfirmName[style],.ttDetailName[style]{display:inline-block;padding:4px 8px;border-radius:7px}
+  
+    /* 退勤・休憩終了の誤操作防止：スマホ向け確認ダイアログ */
+    .punchConfirmOverlay{display:none;position:fixed;inset:0;z-index:3000;background:rgba(15,23,42,.60);align-items:center;justify-content:center;padding:18px}
+    .punchConfirmOverlay.show{display:flex}
+    .punchConfirmDialog{width:min(100%,420px);background:#fff;border-radius:19px;padding:22px 18px;box-shadow:0 20px 65px rgba(0,0,0,.28);text-align:center}
+    .punchConfirmTitle{font-size:20px;font-weight:900;color:#1f2937;margin:0 0 12px}
+    .punchConfirmText{font-size:15px;color:#475569;line-height:1.7;white-space:pre-line;margin-bottom:20px}
+    .punchConfirmActions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .punchConfirmActions button{border:0;border-radius:12px;min-height:52px;padding:10px 7px;font-size:15px;font-weight:800;cursor:pointer}
+    .punchConfirmCancel{background:#f1f5f9;color:#334155}
+    .punchConfirmOK{background:#b91c1c;color:white}
+    .punchConfirmOK.breakOK{background:#4338ca}
+    .punchConfirmActions button:disabled{opacity:.5}
+
+    /* 打刻修正申請・承認（既存カレンダーやナビには干渉しない） */
+    .gfFixPanel{margin-top:18px;border:1px solid #dbe4ef;border-radius:14px;background:#fff;padding:12px}
+    .gfFixPanel summary{font-weight:900;cursor:pointer;padding:5px 0;font-size:15px}
+    .gfFixPanel .gfFixInfo{font-size:13px;color:#64748b;line-height:1.6;margin:12px 0}
+    .gfFixPanel input,.gfFixPanel select,.gfFixPanel textarea{display:block;width:100%;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;padding:12px;margin:8px 0;background:#fff;color:#1f2937}
+    .gfFixPanel textarea{min-height:75px}
+    .gfFixPanel button{border:0;background:#e2e8f0;color:#1f2937;border-radius:10px;padding:11px 14px;font-size:14px;font-weight:800;margin:5px 5px 5px 0;cursor:pointer}
+    .gfFixPanel button.gfFixPrimary{background:#256f3a;color:#fff}
+    .gfFixPanel button.gfFixDanger{background:#fee2e2;color:#991b1b}
+    .gfFixPanel button:disabled{opacity:.5;cursor:not-allowed}
+    .gfFixPanel .gfFixEntry{padding:11px 0;border-bottom:1px solid #e2e8f0;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+    .gfFixPanel .gfFixEntry:last-child{border-bottom:0}
+    .gfFixPanel .gfFixHeading{font-weight:900;margin-top:14px}
+    .gfFixPanel .gfFixMessage{font-size:13px;white-space:pre-wrap;margin-top:10px;line-height:1.6}
+  
+    .ttStaffCount{position:relative;z-index:2;pointer-events:none;width:fit-content;max-width:100%;margin:0 auto 2px;padding:2px 4px;border-radius:999px;background:#dcfce7;color:#166534;font-size:11px;font-weight:900;line-height:1.2;white-space:nowrap}
+    body.shiftFull .ttDate{height:20px;margin-bottom:1px}
+    body.shiftFull .ttEvent{padding:2px 2px;margin-top:1px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+(()=>{const url='https://tgxrnrqxafytyqfwwsag.supabase.co',publishableKey='sb_publishable_Xu-kPNJqnHFGoGb9rI5SVg_h1B2f-dW';
+const client=window.supabase.createClient(url,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,testShiftEnabled:false,testPunchEnabled:false,testCorrectionEnabled:false,testAdminEnabled:false,getCurrentEmail:async()=>{const {data}=await client.auth.getUser();return data.user?.email||null;},getAccessToken:async()=>{const {data,error}=await client.auth.getSession();if(error||!data.session)return null;return data.session.access_token;}};
+})();
+</script>
+</head>
+<body><div style="padding:12px;text-align:center;background:#fff3cd;color:#664d03;font-weight:bold">本番データ確認用・読み取り専用（保存不可）</div>
+<div class="wrap">
+  <div class="title">👥 GOLD FIRST 勤怠・シフト</div>
+  <div class="subTitle">打刻・シフト入力・全体確認</div>
+
+  <section id="pagePunch" class="appPage active">
+  <div class="pageHeading">⏱ 打刻</div>
+  <div class="pageSub">出勤・休憩・退勤を登録します</div>
+  <div class="card">
+    <label>スタッフ</label>
+    <div class="search">
+      <input id="shiftPerson" type="text" placeholder="名前を選択 / 直接入力" autocomplete="off">
+      <button id="clearNameBtn" type="button" class="clearName" onclick="スタッフ名をクリアする()">×</button>
+      <div class="arrow" id="shiftStaffArrow">▼</div>
+      <div id="shiftStaffList" class="list"></div>
+    </div>
+    <div class="hint">▼からスタッフマスターを選択できます。×で名前を一括クリアできます。</div>
+
+    <div class="attendanceBox">
+      <div class="attendanceTitle">⏱ 今日の勤怠</div>
+      <div class="attendanceStatus">
+        <div class="attendanceItem"><div class="attendanceLabel">出勤</div><div id="attendanceInTime" class="attendanceTime">未打刻</div></div>
+        <div class="attendanceItem"><div class="attendanceLabel">退勤</div><div id="attendanceOutTime" class="attendanceTime">未打刻</div></div>
+      </div>
+      <div class="attendanceBtns">
+        <button id="attendanceInBtn" type="button" class="punchBtn punchIn" onclick="勤怠打刻する('出勤')">🟢 出勤する</button>
+        <button id="attendanceOutBtn" type="button" class="punchBtn punchOut" onclick="勤怠打刻する('退勤')">🔴 退勤する</button>
+      </div>
+      <div class="breakBtns">
+        <button id="breakStartBtn" type="button" class="punchBtn breakStart" onclick="勤怠打刻する('休憩開始')">☕ 休憩開始</button>
+        <button id="breakEndBtn" type="button" class="punchBtn breakEnd" onclick="勤怠打刻する('休憩終了')">▶ 休憩終了</button>
+      </div>
+      <div id="breakState" class="breakState">休憩：未開始</div>
+      <div class="locationNote">出勤・退勤時だけ現在地を確認します。休憩打刻では位置情報を取得しません。</div>
+      <div id="attendanceResult" class="result"></div>
+    </div>
+    <details class="gfFixPanel" id="gfFixStaffPanel">
+      <summary>📝 打刻忘れ・時刻間違い（修正申請）</summary>
+      <div class="gfFixInfo">スタッフ名を選んで「打刻一覧を表示」を押してください。修正は管理者の承認後に反映されます。</div>
+      <button type="button" onclick="GF修正_スタッフ読込()">打刻一覧を表示</button>
+      <label for="gfFixMode">申請種類</label><select id="gfFixMode" onchange="$('gfFixMissing').style.display=this.value==='missing'?'block':'none';$('gfFixExisting').style.display=this.value==='existing'?'block':'none'"><option value="existing">既存打刻の修正</option><option value="missing">打刻忘れ</option></select>
+      <div id="gfFixMissing" style="display:none"><label for="gfFixDate">勤務日</label><input id="gfFixDate" type="date"><label for="gfFixType">打刻種別</label><select id="gfFixType"><option>出勤</option><option>退勤</option><option>休憩開始</option><option>休憩終了</option></select><label for="gfFixTime">実際の時刻</label><input id="gfFixTime" type="time"></div>
+      <div id="gfFixExisting"><label for="gfFixPunchSelect">修正したい打刻</label>
+      <select id="gfFixPunchSelect"><option value="">先に打刻一覧を表示してください</option></select>
+      <label for="gfFixCorrectedTime">修正後の時刻</label><input id="gfFixCorrectedTime" type="time"></div>
+      <label for="gfFixReason">間違えた理由</label>
+      <textarea id="gfFixReason" placeholder="例：まだ勤務中なのに退勤を押してしまいました"></textarea>
+      <button id="gfFixSendBtn" type="button" class="gfFixPrimary" onclick="GF修正_申請送信()">修正を申請する</button>
+      <div id="gfFixStaffMessage" class="gfFixMessage" role="status"></div>
+      <div class="gfFixHeading">申請履歴</div><div id="gfFixStaffHistory" class="gfFixInfo">まだ読み込んでいません。</div>
+    </details>
+    <details class="gfFixPanel" id="gfFixAdminPanel">
+      <summary>🔐 管理者用・打刻修正の承認</summary>
+      <div class="gfFixInfo">検証専用アカウントでログインします。検証データのみ承認できます。</div>
+      <div id="gfFixLoginArea">
+        <label for="gfFixAdminName">承認者名</label><select id="gfFixAdminName" autocomplete="username"><option value="">承認者を読み込み中…</option></select>
+        <input id="gfFixAdminPassword" type="hidden" value=""><div class="gfFixInfo">検証中：システムTOPのログイン済み認証を使用します。</div>
+        <button id="gfFixLoginBtn" type="button" class="gfFixPrimary" onclick="GF修正_管理者ログインUI()">ログイン</button>
+        <button type="button" onclick="GF修正_再設定申請画面UI()">パスワードをお忘れですか？</button>
+        <div id="gfFixResetRequestArea" style="display:none">
+          <div class="gfFixInfo">上で承認者名を選び、登録済みメールへ再設定リンクを送信します。</div>
+          <button id="gfFixResetSendBtn" type="button" onclick="GF修正_再設定メール送信UI()">再設定メールを送信</button>
+          <div id="gfFixResetRequestMessage" class="gfFixMessage" role="status"></div>
+        </div>
+        <div id="gfFixResetFinishArea" style="display:none">
+          <div class="gfFixHeading">メールからのパスワード再設定</div>
+          <div class="gfFixInfo">新しいパスワードを設定してください。リンクは15分・1回限りです。</div>
+          <label for="gfFixResetNew">新しいパスワード（12文字以上）</label><input id="gfFixResetNew" type="password" autocomplete="new-password">
+          <label for="gfFixResetConfirm">新しいパスワード（確認）</label><input id="gfFixResetConfirm" type="password" autocomplete="new-password">
+          <button id="gfFixResetFinishBtn" type="button" class="gfFixPrimary" onclick="GF修正_再設定確定UI()">パスワードを再設定</button>
+          <div id="gfFixResetFinishMessage" class="gfFixMessage" role="status"></div>
+        </div>
+      </div>
+      <div id="gfFixAdminArea" style="display:none">
+        <div id="gfFixAdminWho" class="gfFixInfo"></div>
+        <button type="button" onclick="GF修正_管理者一覧UI()">申請一覧を更新</button>
+        <button type="button" onclick="GF修正_管理者ログアウトUI()">ログアウト</button>
+        <div id="gfFixAdminList"></div>
+        <details class="gfFixPanel" id="gfFixPasswordPanel">
+          <summary>🔑 自分の管理者パスワードを変更</summary>
+          <div class="gfFixInfo">現在のパスワードを確認して変更します。変更後は全端末で再ログインが必要です。</div>
+          <label for="gfFixOldPassword">現在のパスワード</label>
+          <input id="gfFixOldPassword" type="password" autocomplete="current-password" placeholder="現在のパスワード">
+          <label for="gfFixNewPassword">新しいパスワード（12文字以上）</label>
+          <input id="gfFixNewPassword" type="password" autocomplete="new-password" placeholder="新しいパスワード">
+          <label for="gfFixConfirmPassword">新しいパスワード（確認）</label>
+          <input id="gfFixConfirmPassword" type="password" autocomplete="new-password" placeholder="もう一度入力">
+          <button id="gfFixPasswordChangeBtn" type="button" class="gfFixPrimary" onclick="GF修正_パスワード変更UI()">パスワードを変更する</button>
+          <div id="gfFixPasswordMessage" class="gfFixMessage" role="status"></div>
+        </details>
+        <details class="gfFixPanel" id="gfFixEmailPanel">
+          <summary>✉️ 再設定用メールアドレスを登録・変更</summary>
+          <div class="gfFixInfo">メールアドレスは本人が入力し、届いた6桁コードで確認します。登録・変更には現在のパスワードが必要です。</div>
+          <div id="gfFixEmailStatus" class="gfFixInfo">登録状況を確認してください。</div>
+          <button type="button" onclick="GF修正_メール状態UI()">登録状況を確認</button>
+          <label for="gfFixEmailInput">メールアドレス</label><input id="gfFixEmailInput" type="email" autocomplete="email" placeholder="example@company.jp">
+          <label for="gfFixEmailCurrentPass">現在の管理者パスワード</label><input id="gfFixEmailCurrentPass" type="password" autocomplete="current-password">
+          <button id="gfFixEmailSendBtn" type="button" class="gfFixPrimary" onclick="GF修正_メール確認送信UI()">確認コードを送信</button>
+          <div id="gfFixEmailVerifyArea" style="display:none">
+            <label for="gfFixEmailCode">メールに届いた6桁の確認コード</label><input id="gfFixEmailCode" inputmode="numeric" maxlength="6" placeholder="123456">
+            <button id="gfFixEmailVerifyBtn" type="button" onclick="GF修正_メール確認確定UI()">コードを確認して登録</button>
+          </div>
+          <div id="gfFixEmailMessage" class="gfFixMessage" role="status"></div>
+        </details>
+      </div>
+      <div id="gfFixAdminMessage" class="gfFixMessage" role="status"></div>
+    </details>
+
+
+  </div>
+  </section>
+
+  <section id="pageInput" class="appPage">
+    <div class="pageHeading">✏️ シフト入力</div>
+    <div class="pageSub">シフトの登録・変更・削除</div>
+    <div class="card">
+      <label>スタッフ</label>
+      <div class="search">
+        <input id="shiftInputPerson" type="text" placeholder="名前を選択 / 直接入力" autocomplete="off">
+        <button id="clearInputNameBtn" type="button" class="clearName" onclick="入力スタッフ名をクリアする()">×</button>
+        <div class="arrow" id="shiftInputStaffArrow">▼</div>
+        <div id="shiftInputStaffList" class="list"></div>
+      </div>
+      <div class="hint">シフトを登録するスタッフを選択してください。</div>
+    <div class="shiftMonthBar">
+      <button type="button" class="shiftMonthBtn" onclick="シフト月移動(-1)">← 前月</button><strong id="shiftMonthTitle"></strong><button type="button" class="shiftMonthBtn" onclick="シフト月移動(1)">次月 →</button>
+    </div>
+    <div id="shiftCalendar" class="shiftCalendar"></div>
+    <div class="hint">●＝このスタッフの登録済みシフト　✓＝今回まとめて登録する日</div>
+    <div id="shiftSelectedDates" class="shiftSelectedDates">日付を選択してください</div>
+    <div class="two"><div><label>開始時間</label><input id="shiftStart" type="time"></div><div><label>終了時間</label><input id="shiftEnd" type="time"></div></div>
+    <label>勤務区分</label>
+    <select id="shiftWorkType" style="width:100%;height:55px;border:1px solid #cbd5e1;border-radius:13px;padding:0 14px;font-size:17px;background:#fff;color:#1f2937;"><option value="事務所">🏢 事務所</option><option value="外回り">🚗 外回り</option><option value="直行">➡️ 直行</option><option value="直帰">⬅️ 直帰</option></select>
+    <div class="hint">打刻時の位置判定に使用します。</div>
+    <label>メモ</label><textarea id="shiftMemo" placeholder="必要な場合だけ入力"></textarea>
+    <button id="shiftSaveBtn" class="submit" onclick="シフトを一括保存する()">選択した日をまとめて登録</button>
+    <button class="backBtn" onclick="シフト選択日をクリア()">日付選択をクリア</button>
+    <div id="shiftExistingEdit" style="display:none;margin-top:18px;padding-top:16px;border-top:1px solid #e2e8f0"><div class="hint">登録済み1日だけを選んだ場合は、その日の更新・削除もできます。</div><div onclick="シフトを削除する()" style="width:100%;margin-top:12px;padding:16px;border:1px solid #f0b4ae;border-radius:13px;background:#fff;color:#b42318;font-size:16px;font-weight:800;text-align:center;cursor:pointer;">このシフトを削除</div></div>
+    <div id="shiftResult" class="result"></div>
+    </div>
+  </section>
+
+  <section id="pageConfirm" class="appPage">
+    <div class="pageHeading">📅 シフト確認</div>
+    <div class="pageSub">全スタッフの予定を確認できます</div>
+    <div class="card">
+      <div class="confirmTabs">
+        <button id="confirmTabToday" class="confirmTab" onclick="確認モード変更('today')">今日</button>
+        <button id="confirmTabWeek" class="confirmTab" onclick="確認モード変更('week')">今週</button>
+        <button id="confirmTabMonth" class="confirmTab active" onclick="確認モード変更('month')">月間</button>
+      </div>
+      <div class="confirmMove">
+        <button type="button" onclick="確認期間移動(-1)">←</button>
+        <div id="confirmRange" class="confirmRange">読み込み中…</div>
+        <button type="button" onclick="確認期間移動(1)">→</button>
+      </div>
+      <div id="confirmResult" class="result"></div>
+      <div id="confirmList"></div>
+    </div>
+
+    <div id="ttDetailBackdrop" class="ttDetailBackdrop" onclick="月間詳細を閉じる()"></div>
+    <div id="ttDetailSheet" class="ttDetailSheet" style="display:none">
+      <div class="ttDetailTop">
+        <div id="ttDetailTitle" class="ttDetailTitle"></div>
+        <button type="button" class="ttClose" onclick="月間詳細を閉じる()">×</button>
+      </div>
+      <div id="ttDetailBody"></div>
+    </div>
+  </section>
+
+  <div class="bottomNavSpacer"></div>
+</div>
+
+<nav class="bottomNav">
+  <button id="navPunch" class="navBtn active" onclick="画面切替('punch')"><span>⏱</span>打刻</button>
+  <button id="navInput" class="navBtn" onclick="画面切替('input')"><span>✏️</span>シフト入力</button>
+  <button id="navConfirm" class="navBtn" onclick="画面切替('confirm')"><span>📅</span>シフト確認</button>
+</nav>
+
+
+<!-- 退勤・休憩終了の確認：キャンセルではGASへ一切送信しない -->
+<div id="punchConfirmOverlay" class="punchConfirmOverlay" role="presentation">
+  <div class="punchConfirmDialog" role="dialog" aria-modal="true" aria-labelledby="punchConfirmTitle" aria-describedby="punchConfirmText">
+    <div id="punchConfirmTitle" class="punchConfirmTitle"></div>
+    <div id="punchConfirmText" class="punchConfirmText"></div>
+    <div class="punchConfirmActions">
+      <button id="punchConfirmCancel" class="punchConfirmCancel" type="button" onclick="打刻確認を閉じる()">キャンセル</button>
+      <button id="punchConfirmOK" class="punchConfirmOK" type="button" onclick="打刻確認を確定する()">確定する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Read-only attendance adapter; system session configuration required.
+let staffPromise=null, staffIds=new Map();
+async function attendanceApi(action,body={}){
+ const cfg=window.GF_ATTENDANCE_CONFIG;
+ if(!cfg?.url||!cfg?.publishableKey||typeof cfg.getAccessToken!=='function')throw new Error('システムTOPとの認証接続待ち');
+ const token=await cfg.getAccessToken();
+ if(!token)throw new Error('システムTOPからログインしてください');
+ const res=await fetch(cfg.url+'/functions/v1/gf-attendance-prod',{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.publishableKey,Authorization:'Bearer '+token},body:JSON.stringify({action,...body})});
+ const data=await res.json();if(!res.ok)throw new Error(data.error||'通信失敗');return data;
+}
+async function attendanceStaff(){
+ if(!staffPromise)staffPromise=attendanceApi('staff').then(data=>{staffIds=new Map(data.staff.map(s=>[s.display_name,s.staff_id]));return {staff:[...staffIds.keys()],shifts:{items:{},byPerson:{},lastByPerson:{}}};}).catch(e=>{staffPromise=null;throw e;});
+ return staffPromise;
+}
+function attendanceState(punches){
+ const d={hasIn:false,hasOut:false,onBreak:false,breakCount:0};
+ const time=v=>new Date(v).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'});
+ for(const p of punches){
+ if(p.punch_type==='出勤'){d.hasIn=true;d.inTime=time(p.punched_at);}
+ if(p.punch_type==='退勤'){d.hasOut=true;d.outTime=time(p.punched_at);d.onBreak=false;}
+ if(p.punch_type==='休憩開始'){d.onBreak=true;d.breakStartTime=time(p.punched_at);}
+ if(p.punch_type==='休憩終了'){if(d.onBreak)d.breakCount++;d.onBreak=false;}
+ }return d;
+}
+async function attendanceToday(name){
+ await attendanceStaff();const id=staffIds.get(name);if(!id)throw new Error('スタッフマスターから選択してください');
+ const data=await attendanceApi('today',{staff_id:id});return attendanceState(data.punches);
+}
+const punchRequests=new Map();
+async function attendancePunch(v){
+ const cfg=window.GF_ATTENDANCE_CONFIG;
+ if(cfg?.testPunchEnabled!==true||v.person!=='検証専用')throw new Error('検証専用スタッフのみ打刻できます');
+ await attendanceStaff();const id=staffIds.get(v.person);if(!id)throw new Error('スタッフマスターから選択してください');
+ const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
+ const key=id+'|'+day+'|'+v.type;
+ const request_id=punchRequests.get(key)||crypto.randomUUID();punchRequests.set(key,request_id);
+ const data=await attendanceApi('punch',{staff_id:id,punch_type:v.type,request_id,location:{latitude:v.latitude,longitude:v.longitude,accuracy:v.accuracy}});
+ if(!data.saved)throw new Error('保存結果を確認できません');
+ punchRequests.delete(key);
+ return {message:v.type+'しました',saved:true};
+}
+const teamMonthCache=new Map();
+async function attendanceTeam(v){
+ const base=new Date(v.baseDate+'T12:00:00Z'),start=new Date(base),end=new Date(base);
+ if(v.mode==='month'){start.setUTCDate(1);end.setUTCMonth(end.getUTCMonth()+1,0);}
+ else if(v.mode==='week'){start.setUTCDate(start.getUTCDate()-start.getUTCDay());end.setTime(start.getTime());end.setUTCDate(end.getUTCDate()+6);}
+ const dates=[];for(let d=new Date(start);d<=end;d.setUTCDate(d.getUTCDate()+1))dates.push(d.toISOString().slice(0,10));
+ const months=[...new Set(dates.map(d=>d.slice(0,7)))],today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
+ const results=await Promise.all(months.map(async month=>{let e=teamMonthCache.get(month);if(!e||Date.now()-e.at>60000){e={at:Date.now(),promise:attendanceApi('team_shifts',{month}).catch(err=>{teamMonthCache.delete(month);throw err;})};teamMonthCache.set(month,e);}return e.promise;}));
+ const colors={'ピンク':'#f8bbd0','水色':'#b3e5fc','エメラルドグリーン':'#80cbc4','黄色':'#fff59d','紫':'#ce93d8','ブラウン':'#bcaaa4'};
+ const shiftsByDate=Object.fromEntries(dates.map(d=>[d,[]]));
+ for(const data of results){const staff=new Map(data.staff.map(x=>[x.staff_id,x]));for(const x of data.shifts){if(!shiftsByDate[x.work_date])continue;const p=staff.get(x.staff_id);if(!p)continue;shiftsByDate[x.work_date].push({person:p.display_name,startTime:x.start_time.slice(0,5),endTime:x.end_time.slice(0,5),workType:x.work_type,memo:x.memo||'',attendance:x.work_date===today&&Array.isArray(data.punches)?(()=>{const a=attendanceState(data.punches.filter(p=>p.staff_id===x.staff_id));return {...a,status:a.hasOut?'退勤済':a.onBreak?'休憩中':a.hasIn?'出勤中':'未打刻'};})():null,color:colors[p.calendar_color]||p.calendar_color});}}
+ return {dates,today,shiftsByDate};
+}
+let correctionTargets=new Map(),correctionIds=new Map();
+async function attendanceCorrectionHistory(name){
+ await attendanceStaff();const id=staffIds.get(name);if(!id)throw new Error('スタッフを選択してください');
+ const d=await attendanceApi('correction_history',{staff_id:id});
+ const punches=d.punches.map(p=>({id:p.punch_id,date:p.work_date,type:p.punch_type,stamp:new Date(p.punched_at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'})}));
+ correctionTargets.set(name,new Map(punches.map(p=>[p.id,p])));
+ return {punches,requests:d.requests.map(r=>({date:r.work_date,type:r.punch_type,status:r.state,reason:r.reason}))};
+}
+async function attendanceCorrection(v){
+ if(window.GF_ATTENDANCE_CONFIG?.testCorrectionEnabled!==true||v.person!=='検証専用')throw new Error('検証専用スタッフのみ申請できます');
+ await attendanceStaff();const id=staffIds.get(v.person);if(!id)throw new Error('スタッフを選択してください');
+ const target=v.punchId?correctionTargets.get(v.person)?.get(v.punchId):null;
+ if(v.punchId&&!target)throw new Error('対象打刻を再取得してください');
+ const body={staff_id:id,punch_id:v.punchId||null,work_date:target?.date||v.date,punch_type:target?.type||v.type,time:v.time,reason:v.reason};
+ if(!body.time)throw new Error('修正後の時刻を入力してください');
+ const key=JSON.stringify(body),request_id=correctionIds.get(key)||crypto.randomUUID();correctionIds.set(key,request_id);
+ const result=await attendanceApi('correction',{...body,request_id});if(!result.saved)throw new Error('申請結果を確認できません');correctionIds.delete(key);return {message:'申請しました'};
+}
+let adminSession=null;
+async function attendanceAdminLogin(name,password){
+ const cfg=window.GF_ATTENDANCE_CONFIG;
+ if(!['社長'].includes(name))throw new Error('承認者を選択してください');
+ const token=await cfg.getAccessToken();
+ if(!token)throw new Error('システムTOPにログインしてください');
+ adminSession={token,name,expires:Date.now()+1200000};
+ try{await attendanceAdminApi(name==='社長'?'admin_verify':'admin_pending',{},token);}catch(e){adminSession=null;throw e;}
+ return {token,name};
+}
+async function attendanceAdminApi(action,body,token){
+ const cfg=window.GF_ATTENDANCE_CONFIG;
+ if(!adminSession||token!==adminSession.token||Date.now()>=adminSession.expires)throw new Error('管理者として再ログインしてください');
+ const res=await fetch(cfg.url+'/functions/v1/gf-attendance-prod',{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,...body})});
+ const d=await res.json();if(!res.ok)throw new Error(d.error||'管理者処理失敗');return d;
+}
+async function attendanceAdminList(token){
+ 
+ await attendanceStaff();const d=await attendanceAdminApi('admin_pending',{},token),names=new Map([...staffIds].map(([n,id])=>[id,n]));
+ return {items:d.requests.map(r=>({id:r.request_id,person:names.get(r.staff_id)||r.staff_id,date:r.work_date,type:r.punch_type,stamp:new Date(r.requested_at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}),reason:r.reason,requestedAt:r.submitted_at?new Date(r.submitted_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'未取得',status:r.state,punchId:r.punch_id}))};
+}
+async function attendanceAdminDecision(v){
+ if(window.GF_ATTENDANCE_CONFIG?.testAdminEnabled!==true)throw new Error('保存停止中（開発版）');
+ await attendanceAdminApi('admin_decide',{request_id:v.id,approve:v.action==='承認',comment:v.comment||'',corrected_at:v.action==='承認'&&v.correctedTime?v.workDate+'T'+v.correctedTime+':00+09:00':null},v.token);
+ teamMonthCache.clear();全体シフト画面キャッシュ={};return {message:v.action+'しました'};
+}
+async function attendanceAuth(path,method,body,token){
+ const cfg=window.GF_ATTENDANCE_CONFIG;
+ if(!cfg?.url||!cfg?.publishableKey)throw new Error('認証設定待ち');
+ const headers={apikey:cfg.publishableKey,'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
+ const res=await fetch(cfg.url+'/auth/v1/'+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+ if(!res.ok)throw new Error('認証処理に失敗しました。設定または入力内容を確認してください。');
+ return res.status===204?{}:await res.json();
+}
+async function attendanceAdminPassword(v){
+ if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)throw new Error('開発版：変更停止中');
+ if(!adminSession||v.token!==adminSession.token||Date.now()>=adminSession.expires)throw new Error('再ログインしてください');
+ if(typeof v.newPassword!=='string'||v.newPassword.length<12||v.newPassword.length>100||v.newPassword!==v.confirmPassword)throw new Error('新しいパスワードを確認してください');
+ const fresh=await attendanceAuth('token?grant_type=password','POST',{email:adminSession.email,password:v.currentPassword});
+ if(fresh.user?.app_metadata?.gf_attendance_admin!==true||!fresh.access_token)throw new Error('管理者認証失敗');
+ await attendanceAuth('user','PUT',{password:v.newPassword},fresh.access_token);
+ try{await attendanceAuth('logout?scope=global','POST',undefined,fresh.access_token);}catch(e){adminSession=null;return {message:'パスワード変更済み。全端末のログアウトは確認できませんでした。'};}
+ adminSession=null;return {message:'パスワードを変更しました。再ログインしてください。'};
+}
+async function attendanceAdminEmailState(token){
+ if(!adminSession||token!==adminSession.token||Date.now()>=adminSession.expires)throw new Error('再ログインしてください');
+ const user=await attendanceAuth('user','GET',undefined,token);
+ const email=user.email||'',parts=email.split('@');
+ return {registered:!!email,masked:email?parts[0].slice(0,1)+'***@'+parts[1]:''};
+}
+const attendanceRedirect='https://happysugar-system.github.io/gf-attendance-web/';
+let recoveryToken='';
+async function attendanceRecoverySend(name){
+ const cfg=window.GF_ATTENDANCE_CONFIG;
+ if(cfg?.writeEnabled!==true)throw new Error('開発版：送信停止中');
+ const account=cfg.adminAccounts?.find(a=>a.name===name);if(!account)throw new Error('管理者設定待ち');
+ await attendanceAuth('recover?redirect_to='+encodeURIComponent(attendanceRedirect),'POST',{email:account.email});
+ return {message:'再設定メールを送信しました。メールをご確認ください。'};
+}
+async function attendanceRecoveryFinish(v){
+ if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)throw new Error('開発版：変更停止中');
+ if(!recoveryToken||v.secret!==recoveryToken||v.newPassword!==v.confirmPassword||v.newPassword.length<12||v.newPassword.length>100)throw new Error('再設定内容を確認してください');
+ const u=await attendanceAuth('user','GET',undefined,recoveryToken);if(u.app_metadata?.gf_attendance_admin!==true)throw new Error('管理者権限がありません');
+ await attendanceAuth('user','PUT',{password:v.newPassword},recoveryToken);
+ const token=recoveryToken;recoveryToken='';try{await attendanceAuth('logout?scope=global','POST',undefined,token);}catch(e){return {message:'変更済み。全端末ログアウトは未確認です。'};}
+ return {message:'パスワードを再設定しました。ログインしてください。'};
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ const p=new URLSearchParams(location.hash.slice(1));
+ if(p.get('type')!=='recovery'||!p.get('access_token'))return;
+ recoveryToken=p.get('access_token');history.replaceState(null,'',location.pathname+location.search);
+ GF修正_再設定Token=recoveryToken;
+ const panel=document.getElementById('gfFixAdminPanel');if(panel)panel.open=true;
+ document.getElementById('gfFixResetFinishArea').style.display='block';
+ GF修正_文言('gfFixResetFinishMessage','新しいパスワードを入力してください。');
+});
+async function attendanceEmailChange(v){
+ if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)throw new Error('開発版：変更停止中');
+ if(!adminSession||v.token!==adminSession.token||Date.now()>=adminSession.expires)throw new Error('再ログインしてください');
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email))throw new Error('メールアドレスを確認してください');
+ const fresh=await attendanceAuth('token?grant_type=password','POST',{email:adminSession.email,password:v.currentPassword});
+ if(fresh.user?.app_metadata?.gf_attendance_admin!==true||!fresh.access_token)throw new Error('管理者認証失敗');
+ await attendanceAuth('user?redirect_to='+encodeURIComponent(attendanceRedirect),'PUT',{email:v.email},fresh.access_token);
+ return {challenge:'',message:'確認メールを送信しました。旧・新メールアドレスに届く確認リンクをご確認ください。変更後は管理者ログイン設定の更新が必要です。'};
+}
+window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):key==='GF修正_スタッフ画面データ'?attendanceCorrectionHistory(args[0]):key==='GF修正_スタッフ申請する'?attendanceCorrection(args[0]):key==='GF修正_管理者候補を取得する'?Promise.resolve(['社長']):key==='GF修正_管理者ログイン'?attendanceAdminLogin(...args):key==='GF修正_管理者申請一覧'?attendanceAdminList(args[0]):key==='GF修正_管理者判断する'?attendanceAdminDecision(args[0]):key==='GF修正_管理者ログアウト'?Promise.resolve(adminSession=null):key==='GF修正_管理者パスワードを変更する'?attendanceAdminPassword(args[0]):key==='GF修正_管理者メール状態'?attendanceAdminEmailState(args[0]):key==='GF修正_再設定メール送信'?attendanceRecoverySend(args[0]):key==='GF修正_再設定パスワード確定'?attendanceRecoveryFinish(args[0]):key==='GF修正_管理者メール登録コード送信'?attendanceEmailChange(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
+</script>
+<script>
+const $=id=>document.getElementById(id);
+function norm(v){return String(v||'').toLowerCase().replace(/\s+/g,'').replace(/[－ー―‐]/g,'-')}
+function show(id,text,cls){const e=$(id);if(!e)return;e.className='result '+(cls||'');e.textContent=text||''}
+let シフトキャッシュ={items:{},byPerson:{},lastByPerson:{}},シフトスタッフ候補=[],シフト表示月=new Date(),シフト選択日=new Set();シフト表示月.setDate(1);
+
+function クリアボタン表示更新(){const b=$('clearNameBtn');if(b)b.classList.toggle('show',!!$('shiftPerson').value.trim())}
+function スタッフ名をクリアする(){$('shiftPerson').value='';クリアボタン表示更新();打刻スタッフ変更();$('shiftPerson').focus();シフトスタッフ候補を描画する(true)}
+
+function シフトスタッフ候補を描画する(open){
+ const q=$('shiftPerson'),box=$('shiftStaffList');if(!q||!box)return;const keyword=norm(q.value),list=(シフトスタッフ候補||[]).filter(n=>!keyword||norm(n).includes(keyword));box.innerHTML='';
+ if(!list.length){const n=document.createElement('div');n.className='none';n.textContent=keyword?'一致する候補がありません。この名前のまま直接登録できます。':'スタッフマスターに候補がありません。';box.appendChild(n)}
+ else list.forEach(name=>{const r=document.createElement('div');r.className='row';r.innerHTML='<div class="main"></div>';r.querySelector('.main').textContent=name;r.onclick=()=>{q.value=name;クリアボタン表示更新();box.classList.remove('show');打刻スタッフ変更()};box.appendChild(r)});
+ if(open)box.classList.add('show')
+}
+
+
+function シフト入力スタッフ候補を描画する(open){
+  const q=$('shiftInputPerson'),box=$('shiftInputStaffList');if(!q||!box)return;
+  const keyword=norm(q.value),list=(シフトスタッフ候補||[]).filter(n=>!keyword||norm(n).includes(keyword));
+  box.innerHTML='';
+  if(!list.length){
+    const n=document.createElement('div');n.className='none';n.textContent=keyword?'一致する候補がありません。':'スタッフマスターに候補がありません。';box.appendChild(n);
+  }else{
+    list.forEach(name=>{
+      const r=document.createElement('div');r.className='row';
+      const m=document.createElement('div');m.className='main';m.textContent=name;r.appendChild(m);
+      r.onclick=()=>{q.value=name;const b=$('clearInputNameBtn');if(b)b.classList.add('show');box.classList.remove('show');シフト入力スタッフ変更();};
+      box.appendChild(r);
+    });
+  }
+  if(open)box.classList.add('show');
+}
+function 入力スタッフ名をクリアする(){
+  const q=$('shiftInputPerson');if(!q)return;q.value='';
+  const b=$('clearInputNameBtn');if(b)b.classList.remove('show');
+  シフト入力スタッフ変更();q.focus();シフト入力スタッフ候補を描画する(true);
+}
+
+function シフト画面を開く(){
+ シフト表示月=new Date();シフト表示月.setDate(1);シフト選択日.clear();show('shiftResult','初回データを読み込んでいます…','wait');
+ google.script.run.withSuccessHandler(res=>{res=res||{};シフトスタッフ候補=res.staff||[];シフトキャッシュ=res.shifts||{items:{},byPerson:{},lastByPerson:{}};シフトスタッフ候補を描画する(false);show('shiftResult','','');シフトカレンダー描画();シフト選択表示を更新();今日の勤怠を表示する({})}).withFailureHandler(e=>show('shiftResult','読み込めませんでした：'+(e&&e.message?e.message:e),'err')).シフト初期データを取得する()
+}
+function シフト入力スタッフ(){return $('shiftInputPerson')?$('shiftInputPerson').value.trim():''}
+function シフトキー(p,d){return String(p||'').trim()+'||'+String(d||'').trim()}
+const shiftMonthCache=new Map();
+async function attendanceShifts(name,month){
+ await attendanceStaff();const id=staffIds.get(name);if(!id)throw new Error('スタッフマスターから選択してください');
+ const key=id+'|'+month;let entry=shiftMonthCache.get(key);
+ if(!entry||Date.now()-entry.at>60000){entry={at:Date.now(),promise:attendanceApi('shift_list',{staff_id:id,month}).then(d=>d.shifts).catch(e=>{shiftMonthCache.delete(key);throw e;})};shiftMonthCache.set(key,entry);}
+ return entry.promise;
+}
+let shiftReadSeq=0;
+async function シフト月データ読込(){
+ const seq=++shiftReadSeq,p=シフト入力スタッフ(),month=シフト日付文字(シフト表示月.getFullYear(),シフト表示月.getMonth(),1).slice(0,7);
+ if(!p)return;
+ show('shiftResult','シフトを確認しています…','wait');
+ try{
+ const rows=await attendanceShifts(p,month);
+ if(seq!==shiftReadSeq||p!==シフト入力スタッフ())return;
+ const items=シフトキャッシュ.items;
+ for(const k of Object.keys(items))if(k.startsWith(p+'||'+month+'-'))delete items[k];
+ for(const r of rows)items[シフトキー(p,r.work_date)]={startTime:r.start_time.slice(0,5),endTime:r.end_time.slice(0,5),workType:r.work_type,memo:r.memo||''};
+ シフトキャッシュ.byPerson[p]=Object.keys(items).filter(k=>k.startsWith(p+'||')).map(k=>k.split('||')[1]).sort();
+ シフトカレンダー描画();シフト選択表示を更新();show('shiftResult','','');
+ }catch(e){if(seq===shiftReadSeq)show('shiftResult','シフト取得エラー：'+e.message,'err');}
+}
+function シフト月移動(n){シフト表示月=new Date(シフト表示月.getFullYear(),シフト表示月.getMonth()+n,1);シフトカレンダー描画();シフト月データ読込()}
+function シフト日付文字(y,m,d){return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
+function シフトカレンダー描画(){
+ const box=$('shiftCalendar');if(!box)return;const y=シフト表示月.getFullYear(),m=シフト表示月.getMonth();$('shiftMonthTitle').textContent=y+'年 '+(m+1)+'月';
+ let html=['日','月','火','水','木','金','土'].map(x=>'<div class="shiftCalHead">'+x+'</div>').join('');const first=new Date(y,m,1).getDay(),last=new Date(y,m+1,0).getDate(),p=シフト入力スタッフ(),t=new Date(),tk=シフト日付文字(t.getFullYear(),t.getMonth(),t.getDate());
+ for(let i=0;i<first;i++)html+='<div class="shiftDay blank"></div>';
+ for(let d=1;d<=last;d++){const k=シフト日付文字(y,m,d),has=p&&シフトキャッシュ.items&&シフトキャッシュ.items[シフトキー(p,k)],sel=シフト選択日.has(k),cls=['shiftDay',k===tk?'today':'',has?'hasShift':'',sel?'multiSelected':''].filter(Boolean).join(' ');html+='<button type="button" class="'+cls+'" onclick="シフト日付をトグル(\''+k+'\')">'+d+'</button>'}box.innerHTML=html
+}
+function シフト日付をトグル(date){
+ if(シフト選択日.has(date))シフト選択日.delete(date);else シフト選択日.add(date);const p=シフト入力スタッフ();
+ if(シフト選択日.size===1&&p){const only=[...シフト選択日][0],item=シフトキャッシュ.items&&シフトキャッシュ.items[シフトキー(p,only)];if(item){$('shiftStart').value=item.startTime||'';$('shiftEnd').value=item.endTime||'';$('shiftMemo').value=item.memo||'';if(item.workType)$('shiftWorkType').value=item.workType}else{const last=シフトキャッシュ.lastByPerson&&シフトキャッシュ.lastByPerson[p];if(last){$('shiftStart').value=last.startTime||'';$('shiftEnd').value=last.endTime||''}$('shiftMemo').value=''}}
+ シフトカレンダー描画();シフト選択表示を更新()
+}
+function シフト選択日をクリア(){シフト選択日.clear();シフトカレンダー描画();シフト選択表示を更新()}
+function シフト選択表示を更新(){const ds=[...シフト選択日].sort();$('shiftSelectedDates').textContent=ds.length?'選択中：'+ds.join(' / ')+'（'+ds.length+'日）':'日付を選択してください';const p=シフト入力スタッフ(),ex=ds.length===1&&p&&シフトキャッシュ.items&&シフトキャッシュ.items[シフトキー(p,ds[0])];$('shiftExistingEdit').style.display=ex?'block':'none';$('shiftSaveBtn').textContent=ds.length>1?ds.length+'日分をまとめて登録':ex?'この日のシフトを更新':'選択した日を登録'}
+function 打刻スタッフ変更(){
+  クリアボタン表示更新();
+  今日の勤怠を読み込む();
+}
+function シフト入力スタッフ変更(){
+  シフト選択日.clear();$('shiftStart').value='';$('shiftEnd').value='';$('shiftMemo').value='';
+  const p=シフト入力スタッフ();
+  const b=$('clearInputNameBtn');if(b)b.classList.toggle('show',!!p);
+  const last=シフトキャッシュ.lastByPerson&&シフトキャッシュ.lastByPerson[p];
+  if(last){$('shiftStart').value=last.startTime||'';$('shiftEnd').value=last.endTime||'';if(last.workType)$('shiftWorkType').value=last.workType}
+  シフトカレンダー描画();シフト選択表示を更新();シフト月データ読込();
+}
+function 今日の勤怠を表示する(d){
+ d=d||{};$('attendanceInTime').textContent=d.inTime||'未打刻';$('attendanceOutTime').textContent=d.outTime||'未打刻';
+ $('attendanceInBtn').disabled=!!d.hasIn;$('attendanceOutBtn').disabled=!d.hasIn||!!d.hasOut;
+ $('breakStartBtn').disabled=!d.hasIn||!!d.hasOut||!!d.onBreak;$('breakEndBtn').disabled=!d.hasIn||!!d.hasOut||!d.onBreak;
+ if(window.GF_ATTENDANCE_CONFIG?.testPunchEnabled!==true||$('shiftPerson').value.trim()!=='検証専用')勤怠ボタンを一時停止する();
+ $('breakState').textContent=d.onBreak?'☕ 休憩中（'+(d.breakStartTime||'')+'〜）':'休憩：'+(d.breakCount?'本日 '+d.breakCount+'回終了':'未開始')
+}
+let attendanceReadSeq=0;
+function 今日の勤怠を読み込む(){const seq=++attendanceReadSeq,p=$('shiftPerson').value.trim();今日の勤怠を表示する({});勤怠ボタンを一時停止する();if(!p){show('attendanceResult','','');return}show('attendanceResult','今日の打刻を確認しています…','wait');google.script.run.withSuccessHandler(r=>{if(seq!==attendanceReadSeq||$('shiftPerson').value.trim()!==p)return;今日の勤怠を表示する(r||{});show('attendanceResult','','')}).withFailureHandler(e=>{if(seq!==attendanceReadSeq)return;勤怠ボタンを一時停止する();show('attendanceResult','打刻状況を読み込めませんでした：'+(e&&e.message?e.message:e),'err')}).今日の打刻状況を取得する(p)}
+
+// 退勤・休憩終了だけ、サーバー通信/GPS取得の前に確認する。
+let 打刻確認待ち=null;
+function 勤怠打刻する(type){
+ if(window.GF_ATTENDANCE_CONFIG?.testPunchEnabled!==true||$('shiftPerson').value.trim()!=='検証専用')return;
+ const p=$('shiftPerson').value.trim();
+ if(!p){show('attendanceResult','先にスタッフ名を選択してください。','err');return}
+ if(打刻確認待ち)return;
+ if(type==='退勤'||type==='休憩終了'){
+   打刻確認待ち={type:type,person:p};
+   $('punchConfirmTitle').textContent=type==='退勤'?'🔴 退勤の確認':'▶ 休憩終了の確認';
+   $('punchConfirmText').textContent=type==='退勤'
+     ? p+'さん、本当に退勤しますか？\n退勤すると本日の打刻は終了します。'
+     : p+'さん、休憩を終了して業務に戻りますか？';
+   $('punchConfirmOK').textContent=type==='退勤'?'退勤する':'休憩終了する';
+   $('punchConfirmOK').classList.toggle('breakOK',type==='休憩終了');
+   $('punchConfirmOK').disabled=false;
+   $('punchConfirmOverlay').classList.add('show');
+   $('punchConfirmCancel').focus();
+   return;
+ }
+ 勤怠打刻を実行する(type,p);
+}
+function 打刻確認を閉じる(){
+ if(!打刻確認待ち)return;
+ 打刻確認待ち=null;
+ $('punchConfirmOverlay').classList.remove('show');
+}
+function 打刻確認を確定する(){
+ const pending=打刻確認待ち;
+ if(!pending)return;
+ 打刻確認待ち=null; // ダブルタップで二重送信させない
+ $('punchConfirmOverlay').classList.remove('show');
+ if($('shiftPerson').value.trim()!==pending.person){
+   show('attendanceResult','スタッフ名が変更されたため打刻を中止しました。','err');
+   return;
+ }
+ 勤怠打刻を実行する(pending.type,pending.person);
+}
+function 勤怠打刻を実行する(type,p){
+ if(type==='休憩開始'||type==='休憩終了'){打刻をサーバーへ送る(type,p,{});return}
+ if(!navigator.geolocation){show('attendanceResult','この端末・ブラウザでは位置情報を利用できません。','err');return}
+ 勤怠ボタンを一時停止する();show('attendanceResult','📍 現在地を確認しています…','wait');
+ navigator.geolocation.getCurrentPosition(
+  pos=>打刻をサーバーへ送る(type,p,{latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy:pos.coords.accuracy}),
+  error=>{今日の勤怠を読み込む();let m='現在地を取得できないため打刻できませんでした。';if(error&&error.code===1)m='位置情報が許可されていないため打刻できません。ブラウザの位置情報を許可してください。';else if(error&&error.code===2)m='現在地を取得できませんでした。GPSや通信状態を確認してください。';else if(error&&error.code===3)m='現在地の取得がタイムアウトしました。もう一度お試しください。';show('attendanceResult',m,'err')},
+  {enableHighAccuracy:true,timeout:15000,maximumAge:0}
+ )
+}
+function 勤怠ボタンを一時停止する(){['attendanceInBtn','attendanceOutBtn','breakStartBtn','breakEndBtn'].forEach(id=>$(id).disabled=true)}
+function 打刻をサーバーへ送る(type,p,loc){
+ 勤怠ボタンを一時停止する();show('attendanceResult',type+'打刻しています…','wait');
+ google.script.run.withSuccessHandler(r=>{
+  if($('shiftPerson').value.trim()!==p)return;
+  全体シフト画面キャッシュ={};
+  // 保存成功時はサーバーから返った最新状態を即描画。再取得の待ち時間なし。
+  if(r&&r.attendance){今日の勤怠を表示する(r.attendance)}
+  else{勤怠ボタンを一時停止する();attendanceToday(p).then(state=>{if($('shiftPerson').value.trim()===p)今日の勤怠を表示する(state)}).catch(()=>{});}
+  show('attendanceResult','✓ '+(r.message||type+'しました'),'ok');
+ }).withFailureHandler(e=>{
+  show('attendanceResult','打刻できませんでした：'+(e&&e.message?e.message:e),'err');
+  // 失敗時は状態を確認。ただしエラー表示を消さない。
+  google.script.run.withSuccessHandler(r=>今日の勤怠を表示する(r||{})).今日の打刻状況を取得する(p);
+ }).スマホから打刻する(Object.assign({person:p,type:type},loc||{}))
+}
+
+let shiftSaving=false;
+async function attendanceShiftSave(v,cancel){
+ if(window.GF_ATTENDANCE_CONFIG?.testShiftEnabled!==true||v.person!=='検証専用')throw new Error('検証専用スタッフのみ保存できます');
+ await attendanceStaff();const id=staffIds.get(v.person);if(!id)throw new Error('スタッフマスターから選択してください');
+ const data=await attendanceApi('shift_save',{staff_id:id,dates:v.dates,start:v.startTime,end:v.endTime,work_type:v.workType,memo:v.memo,cancel});
+ if(!data.saved||!Array.isArray(data.shifts)||data.shifts.length!==v.dates.length)throw new Error('保存結果を確認できません');
+ ++shiftReadSeq;
+ for(const d of v.dates){shiftMonthCache.delete(id+'|'+d.slice(0,7));const k=シフトキー(v.person,d);if(cancel)delete シフトキャッシュ.items[k];else シフトキャッシュ.items[k]={startTime:v.startTime,endTime:v.endTime,workType:v.workType,memo:v.memo};}
+ シフトキャッシュ.byPerson[v.person]=Object.keys(シフトキャッシュ.items).filter(k=>k.startsWith(v.person+'||')).map(k=>k.split('||')[1]).sort();
+ if(!cancel)シフトキャッシュ.lastByPerson[v.person]={dateKey:v.dates[v.dates.length-1],startTime:v.startTime,endTime:v.endTime,workType:v.workType};
+ 全体シフト画面キャッシュ={};teamMonthCache.clear();
+}
+async function シフトを一括保存する(){
+ const person=シフト入力スタッフ(),dates=[...シフト選択日].sort(),startTime=$('shiftStart').value,endTime=$('shiftEnd').value,workType=$('shiftWorkType').value,memo=$('shiftMemo').value.trim();
+ if(!person||!dates.length||!startTime||!endTime||startTime>=endTime)return show('shiftResult','スタッフ・日付・開始終了時刻を確認してください。','err');
+ await シフト保存実行({person,dates,startTime,endTime,workType,memo},false);
+}
+async function シフトを削除する(){
+ const person=シフト入力スタッフ(),dates=[...シフト選択日];
+ if(!person||dates.length!==1||!シフトキャッシュ.items[シフトキー(person,dates[0])])return show('shiftResult','削除する登録済み日を1日だけ選んでください。','err');
+ await シフト保存実行({person,dates},true);
+}
+async function シフト保存実行(v,cancel){
+ if(shiftSaving)return;
+ shiftSaving=true;const btn=$('shiftSaveBtn');btn.disabled=true;
+ show('shiftResult',cancel?'削除しています…':'保存しています…','wait');
+ try{await attendanceShiftSave(v,cancel);
+ if(シフト入力スタッフ()===v.person){v.dates.forEach(d=>シフト選択日.delete(d));シフトカレンダー描画();シフト選択表示を更新();}
+ show('shiftResult',cancel?'✓ 削除しました':'✓ '+v.dates.length+'日分を保存しました','ok');
+ }catch(e){show('shiftResult','保存できませんでした：'+e.message,'err');}
+ finally{shiftSaving=false;btn.disabled=false;}
+}
+
+
+let 現在画面='punch';
+let 確認モード='month';
+let 確認基準日=new Date();
+let 全体シフト画面キャッシュ={};
+
+function 画面切替(page){
+  if(typeof 月間詳細を閉じる==='function')月間詳細を閉じる();
+  現在画面=page;
+  document.body.classList.toggle('shiftFull',page==='confirm');
+  const map={punch:'pagePunch',input:'pageInput',confirm:'pageConfirm'};
+  Object.keys(map).forEach(k=>{
+    const e=$(map[k]);if(e)e.classList.toggle('active',k===page);
+    const n=$('nav'+k.charAt(0).toUpperCase()+k.slice(1));if(n)n.classList.toggle('active',k===page);
+  });
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(page==='confirm')全体シフトを読み込む();
+  if(page==='input'){シフトカレンダー描画();シフト選択表示を更新();}
+}
+
+function 確認日付文字(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function 確認モード変更(mode){
+  月間詳細を閉じる();
+  確認モード=mode;
+  ['Today','Week','Month'].forEach(x=>{const e=$('confirmTab'+x);if(e)e.classList.remove('active')});
+  const id=mode==='today'?'confirmTabToday':mode==='week'?'confirmTabWeek':'confirmTabMonth';
+  if($(id))$(id).classList.add('active');
+  確認基準日=new Date();
+  全体シフトを読み込む();
+}
+function 確認期間移動(n){
+  月間詳細を閉じる();
+  if(確認モード==='today')確認基準日.setDate(確認基準日.getDate()+n);
+  else if(確認モード==='week')確認基準日.setDate(確認基準日.getDate()+7*n);
+  else 確認基準日=new Date(確認基準日.getFullYear(),確認基準日.getMonth()+n,1);
+  全体シフトを読み込む();
+}
+function 全体シフトを読み込む(force){
+  const base=確認日付文字(確認基準日);
+  const key=確認モード+'|'+base;
+  if(!force && 全体シフト画面キャッシュ[key] && Date.now()-全体シフト画面キャッシュ[key]._loadedAt<60000){
+    show('confirmResult','','');
+    全体シフトを描画する(全体シフト画面キャッシュ[key]);
+    return;
+  }
+  show('confirmResult','シフトを読み込んでいます…','wait');
+  google.script.run
+    .withSuccessHandler(res=>{
+      res=res||{};
+      res._loadedAt=Date.now();全体シフト画面キャッシュ[key]=res;
+      if(key!==確認モード+'|'+確認日付文字(確認基準日))return;
+      show('confirmResult','','');
+      全体シフトを描画する(res);
+    })
+    .withFailureHandler(e=>show('confirmResult','読み込めませんでした：'+(e&&e.message?e.message:e),'err'))
+    .全体シフト確認データを取得する({mode:確認モード,baseDate:base});
+}
+function 曜日文字(dateText){
+  const a=dateText.split('-').map(Number),d=new Date(a[0],a[1]-1,a[2]);
+  return ['日','月','火','水','木','金','土'][d.getDay()];
+}
+function 表示日付(dateText){
+  const a=dateText.split('-').map(Number);
+  return a[1]+'/'+a[2]+'（'+曜日文字(dateText)+'）';
+}
+function 勤務区分絵文字(w){
+  return w==='外回り'?'🚗':w==='直行'?'➡️':w==='直帰'?'⬅️':'🏢';
+}
+function 勤怠バッジ(a){
+  if(!a)return '';
+  let cls='',icon='⚪';
+  if(a.status==='出勤中'){cls='status-in';icon='🟢'}
+  else if(a.status==='休憩中'){cls='status-break';icon='☕'}
+  else if(a.status==='退勤済'){cls='status-out';icon='🔴'}
+  let extra='';
+  if(a.status==='出勤中'&&a.inTime)extra=' '+a.inTime;
+  if(a.status==='退勤済'&&a.outTime)extra=' '+a.outTime;
+  return '<span class="statusBadge '+cls+'">'+icon+' '+a.status+extra+'</span>';
+}
+function 全体シフトを描画する(res){
+  const box=$('confirmList');if(!box)return;
+  const dates=res.dates||[],by=res.shiftsByDate||{};
+
+  if(確認モード==='month'){
+    const a=(dates[0]||'').split('-');
+    $('confirmRange').textContent=a.length===3?a[0]+'年 '+Number(a[1])+'月':'月間';
+    月間カレンダーを描画する(res);
+    return;
+  }
+
+  if(確認モード==='today')$('confirmRange').textContent=dates[0]?表示日付(dates[0]):'今日';
+  else $('confirmRange').textContent=dates.length?表示日付(dates[0])+' 〜 '+表示日付(dates[dates.length-1]):'今週';
+
+  let html='';
+  dates.forEach(date=>{
+    const items=by[date]||[],isToday=date===res.today;
+    html+='<div class="dayCard"><div class="dayHead '+(isToday?'todayHead':'')+'">'+(isToday?'今日　':'')+表示日付(date)+'</div>';
+    if(!items.length)html+='<div class="emptyDay">シフト登録なし</div>';
+    else items.forEach(item=>{
+      html+='<div class="shiftConfirmRow"><div class="shiftConfirmMain">'+
+        '<span class="shiftConfirmName"'+スタッフ色スタイル(item)+'>'+勤務区分絵文字(item.workType)+' '+escapeHtml(item.person)+'</span>'+
+        '<span class="shiftConfirmTime">'+escapeHtml(item.startTime||'')+'〜'+escapeHtml(item.endTime||'')+'</span>'+
+        '<span class="workBadge">'+escapeHtml(item.workType||'事務所')+'</span>'+
+        (isToday?勤怠バッジ(item.attendance):'')+
+        '</div>'+(item.memo?'<div class="confirmMemo">📝 '+escapeHtml(item.memo)+'</div>':'')+'</div>';
+    });
+    html+='</div>';
+  });
+  box.innerHTML=html||'<div class="emptyDay">表示するシフトがありません。</div>';
+}
+
+let 月間表示データ=null;
+let 月間選択日='';
+
+
+// GASが返したスタッフ色だけを背景色に使う。未設定は従来の表示。
+function スタッフ色スタイル(item){
+  const c=String(item&&item.color||'');
+  if(!/^#[0-9a-fA-F]{6}$/.test(c))return '';
+  const rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+  const luminance=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000;
+  const fg=luminance<150?'#ffffff':'#202936';
+  return ' style="background-color:'+c+';color:'+fg+';"';
+}
+
+function 月間イベントClass(workType){
+  if(workType==='外回り')return 'out';
+  if(workType==='直行')return 'direct';
+  if(workType==='直帰')return 'return';
+  return '';
+}
+
+function 月間カレンダーを描画する(res){
+  月間表示データ=res;
+  const box=$('confirmList');
+  const dates=res.dates||[],by=res.shiftsByDate||{};
+  if(!dates.length){
+    box.innerHTML='<div class="emptyDay">表示するシフトがありません。</div>';
+    return;
+  }
+
+  const first=dates[0].split('-').map(Number);
+  const last=dates[dates.length-1].split('-').map(Number);
+  const firstDate=new Date(first[0],first[1]-1,first[2]);
+  const lastDate=new Date(last[0],last[1]-1,last[2]);
+  const gridStart=new Date(firstDate);
+  gridStart.setDate(gridStart.getDate()-gridStart.getDay());
+  const gridEnd=new Date(lastDate);
+  gridEnd.setDate(gridEnd.getDate()+(6-gridEnd.getDay()));
+
+  let html='<div class="ttCalendar"><div class="ttWeekHead">'+
+    '<div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>'+
+    '</div><div class="ttGrid">';
+
+  const d=new Date(gridStart);
+  while(d<=gridEnd){
+    const date=確認日付文字(d);
+    const inMonth=d.getMonth()===firstDate.getMonth();
+    const day=d.getDay();
+    const items=inMonth?(by[date]||[]):[];
+    const cls=['ttDay',inMonth?'':'outside',date===res.today?'today':'',date===月間選択日?'selected':'',day===0?'sun':'',day===6?'sat':''].filter(Boolean).join(' ');
+
+    html+='<div class="'+cls+'" data-date="'+date+'"><button type="button" class="ttDayTap" data-date="'+date+'" aria-label="'+date+'のシフトを見る"></button>';
+    html+='<div class="ttDate">'+d.getDate()+'</div>';
+
+    const staffCount = new Set(items.map(item => String(item.person || '').trim()).filter(Boolean)).size;
+    if(inMonth && staffCount > 0) html += '<div class="ttStaffCount">👥 '+staffCount+'人</div>';
+    items.slice(0,2).forEach(item=>{
+      const label=(item.startTime?item.startTime+' ':'')+item.person;
+      html+='<div class="ttEvent '+月間イベントClass(item.workType)+'"'+スタッフ色スタイル(item)+'>'+escapeHtml(label)+'</div>';
+    });
+    html+='</div>';
+    d.setDate(d.getDate()+1);
+  }
+
+  box.style.setProperty('--tt-weeks',String(Math.round((gridEnd-gridStart)/86400000/7)+1));
+  html+='</div></div><div class="ttHint">日付をタップすると、その日のシフト詳細が開きます</div>';
+  box.innerHTML=html;
+  box.querySelectorAll('.ttDayTap').forEach(btn=>{
+    btn.addEventListener('click',()=>月間日付を開く(btn.dataset.date));
+  });
+}
+
+function 月間日付を開く(date){
+  if(!月間表示データ)return;
+  月間選択日=date;
+  月間カレンダーを描画する(月間表示データ);
+
+  const items=(月間表示データ.shiftsByDate||{})[date]||[];
+  const title=$('ttDetailTitle'),body=$('ttDetailBody');
+  title.textContent=表示日付(date)+(date===月間表示データ.today?'　今日':'');
+  let html='';
+
+  if(!items.length){
+    html='<div class="ttNoShift">この日のシフト登録はありません</div>';
+  }else{
+    items.forEach(item=>{
+      html+='<div class="ttDetailRow"><div class="ttDetailMain">'+
+        '<span class="ttDetailName"'+スタッフ色スタイル(item)+'>'+勤務区分絵文字(item.workType)+' '+escapeHtml(item.person)+'</span>'+
+        '<span class="ttDetailTime">'+escapeHtml(item.startTime||'')+'〜'+escapeHtml(item.endTime||'')+'</span>'+
+        '<span class="workBadge">'+escapeHtml(item.workType||'事務所')+'</span>'+
+        (date===月間表示データ.today?勤怠バッジ(item.attendance):'')+
+        '</div>'+(item.memo?'<div class="confirmMemo">📝 '+escapeHtml(item.memo)+'</div>':'')+'</div>';
+    });
+  }
+  body.innerHTML=html;
+  $('ttDetailBackdrop').classList.add('show');
+  $('ttDetailSheet').style.display='block';
+  document.body.style.overflow='hidden';
+}
+
+function 月間詳細を閉じる(){
+  const b=$('ttDetailBackdrop'),s=$('ttDetailSheet');
+  if(b)b.classList.remove('show');
+  if(s)s.style.display='none';
+  document.body.style.overflow='';
+}
+function escapeHtml(v){
+  return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  const punch=$('shiftPerson'),punchArrow=$('shiftStaffArrow');
+  if(punch){
+    punch.addEventListener('focus',()=>シフトスタッフ候補を描画する(true));
+    punch.addEventListener('input',()=>{クリアボタン表示更新();打刻スタッフ変更();シフトスタッフ候補を描画する(true)});
+    punch.addEventListener('change',打刻スタッフ変更);
+  }
+  if(punchArrow)punchArrow.addEventListener('click',e=>{e.stopPropagation();シフトスタッフ候補を描画する(true);punch&&punch.focus()});
+
+  const input=$('shiftInputPerson'),inputArrow=$('shiftInputStaffArrow');
+  if(input){
+    input.addEventListener('focus',()=>シフト入力スタッフ候補を描画する(true));
+    input.addEventListener('input',()=>{const b=$('clearInputNameBtn');if(b)b.classList.toggle('show',!!input.value.trim());シフト入力スタッフ変更();シフト入力スタッフ候補を描画する(true)});
+    input.addEventListener('change',シフト入力スタッフ変更);
+  }
+  if(inputArrow)inputArrow.addEventListener('click',e=>{e.stopPropagation();シフト入力スタッフ候補を描画する(true);input&&input.focus()});
+
+  const adminPanel=$('gfFixAdminPanel');
+  if(adminPanel)adminPanel.addEventListener('toggle',()=>{if(adminPanel.open)GF修正_承認者候補を読み込む();});
+  シフト画面を開く();
+  画面切替('punch');
+});
+document.addEventListener('click',e=>{if(!e.target.closest('.search'))document.querySelectorAll('.list').forEach(x=>x.classList.remove('show'))});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){打刻確認を閉じる();月間詳細を閉じる();}});
+
+// ===== 打刻修正申請・管理者承認（既存の打刻・カレンダーは変更しない） =====
+let GF修正_認証Token='';
+let GF修正_申請候補=[];
+function GF修正_文言(id,text){const el=$(id);if(el)el.textContent=String(text||'');}
+function GF修正_エラー文(e){return e&&e.message?e.message:String(e||'通信エラー');}
+function GF修正_スタッフ読込(){
+  const person=$('shiftPerson').value.trim();
+  if(!person)return GF修正_文言('gfFixStaffMessage','先にスタッフ名を選んでください。');
+  GF修正_文言('gfFixStaffMessage','打刻一覧を取得しています…');
+  google.script.run.withSuccessHandler(data=>{
+    if($('shiftPerson').value.trim()!==person)return;
+    GF修正_申請候補=data.punches||[];
+    const select=$('gfFixPunchSelect');select.replaceChildren();
+    const opt=document.createElement('option');opt.value='';opt.textContent='修正する打刻を選択';select.appendChild(opt);
+    GF修正_申請候補.forEach(p=>{
+      const o=document.createElement('option');o.value=p.id;
+      o.textContent=p.date+' '+p.type+' '+p.stamp;select.appendChild(o);
+    });
+    if(!GF修正_申請候補.length){const o=document.createElement('option');o.textContent='過去14日以内の有効な打刻はありません';select.appendChild(o);}
+    const history=$('gfFixStaffHistory');history.replaceChildren();
+    (data.requests||[]).forEach(r=>{
+      const div=document.createElement('div');div.className='gfFixEntry';
+      div.textContent=r.date+' '+r.type+' ／ '+r.status+' ／ '+r.reason;
+      history.appendChild(div);
+    });
+    if(!(data.requests||[]).length)history.textContent='申請履歴はありません。';
+    GF修正_文言('gfFixStaffMessage','対象の打刻と修正後の時刻、理由を入力してください。');
+  }).withFailureHandler(e=>GF修正_文言('gfFixStaffMessage','読み込みエラー：'+GF修正_エラー文(e))).GF修正_スタッフ画面データ(person);
+}
+function GF修正_申請送信(){
+  const person=$('shiftPerson').value.trim(),missing=$('gfFixMode').value==='missing',punchId=missing?'':$('gfFixPunchSelect').value,reason=$('gfFixReason').value.trim();
+  if(!person||(!missing&&(!punchId||!$('gfFixCorrectedTime').value))||(missing&&(!$('gfFixDate').value||!$('gfFixTime').value))||reason.length<4)return GF修正_文言('gfFixStaffMessage','スタッフ・対象打刻・修正時刻・4文字以上の理由を入力してください。');
+  if(!confirm('この打刻の修正を管理者に申請しますか？'))return;
+  const b=$('gfFixSendBtn');b.disabled=true;GF修正_文言('gfFixStaffMessage','申請しています…');
+  google.script.run.withSuccessHandler(r=>{
+    b.disabled=false;$('gfFixReason').value='';$('gfFixCorrectedTime').value='';$('gfFixTime').value='';GF修正_文言('gfFixStaffMessage',r.message||'申請しました');
+    GF修正_スタッフ読込();
+  }).withFailureHandler(e=>{b.disabled=false;GF修正_文言('gfFixStaffMessage','申請エラー：'+GF修正_エラー文(e));}).GF修正_スタッフ申請する({person,punchId,reason,date:$('gfFixDate').value,type:$('gfFixType').value,time:missing?$('gfFixTime').value:$('gfFixCorrectedTime').value});
+}
+function GF修正_承認者候補を読み込む(){
+  const select=$('gfFixAdminName');
+  if(!select)return;
+  const previous=select.value;
+  select.replaceChildren();
+  const loading=document.createElement('option');loading.value='';loading.textContent='読み込み中…';select.appendChild(loading);
+  google.script.run.withSuccessHandler(names=>{
+    select.replaceChildren();
+    const placeholder=document.createElement('option');placeholder.value='';
+    placeholder.textContent=names.length?'承認者を選択してください':'登録済みの承認者がいません';
+    select.appendChild(placeholder);
+    names.forEach(name=>{const option=document.createElement('option');option.value=name;option.textContent=name;select.appendChild(option);});
+    if(names.includes(previous))select.value=previous;
+    if(!names.length)GF修正_文言('gfFixAdminMessage','承認者が未登録です。GASで「GF修正_管理者を登録する」を実行してください。');
+  }).withFailureHandler(e=>{
+    select.replaceChildren();
+    const option=document.createElement('option');option.value='';option.textContent='承認者の取得に失敗しました';select.appendChild(option);
+    GF修正_文言('gfFixAdminMessage','承認者の取得エラー：'+GF修正_エラー文(e));
+  }).GF修正_管理者候補を取得する();
+}
+function GF修正_管理者ログインUI(){
+  const name=$('gfFixAdminName').value.trim(),password=$('gfFixAdminPassword').value;
+  if(!name)return GF修正_文言('gfFixAdminMessage','承認者名を選択してください。');
+  const b=$('gfFixLoginBtn');b.disabled=true;GF修正_文言('gfFixAdminMessage','認証しています…');
+  google.script.run.withSuccessHandler(r=>{
+    b.disabled=false;GF修正_認証Token=r.token;$('gfFixAdminPassword').value='';
+    $('gfFixLoginArea').style.display='none';$('gfFixAdminArea').style.display='block';
+    GF修正_文言('gfFixAdminWho','ログイン中：'+r.name+'（有効期限：約20分）');
+    GF修正_管理者一覧UI();GF修正_メール状態UI();
+  }).withFailureHandler(e=>{b.disabled=false;GF修正_文言('gfFixAdminMessage','ログイン失敗：'+GF修正_エラー文(e));}).GF修正_管理者ログイン(name,password);
+}
+function GF修正_管理者ログアウトUI(){
+  const token=GF修正_認証Token;GF修正_認証Token='';
+  $('gfFixLoginArea').style.display='block';$('gfFixAdminArea').style.display='none';
+  GF修正_文言('gfFixAdminMessage','ログアウトしました。');
+  if(token)google.script.run.GF修正_管理者ログアウト(token);
+}
+function GF修正_パスワード変更UI(){
+  if(!GF修正_認証Token)return GF修正_文言('gfFixPasswordMessage','先に管理者ログインしてください。');
+  const currentPassword=$('gfFixOldPassword').value;
+  const newPassword=$('gfFixNewPassword').value;
+  const confirmPassword=$('gfFixConfirmPassword').value;
+  if(!currentPassword||newPassword.length<12||newPassword.length>100)
+    return GF修正_文言('gfFixPasswordMessage','現在のパスワードと12〜100文字の新しいパスワードを入力してください。');
+  if(newPassword!==confirmPassword)
+    return GF修正_文言('gfFixPasswordMessage','新しいパスワードの確認入力が一致しません。');
+  if(!confirm('管理者パスワードを変更しますか？\n変更後は全端末で再ログインが必要です。'))return;
+  const b=$('gfFixPasswordChangeBtn');b.disabled=true;
+  GF修正_文言('gfFixPasswordMessage','変更しています…');
+  google.script.run.withSuccessHandler(r=>{
+    b.disabled=false;
+    ['gfFixOldPassword','gfFixNewPassword','gfFixConfirmPassword'].forEach(id=>$(id).value='');
+    GF修正_管理者ログアウトUI();
+    GF修正_文言('gfFixAdminMessage',r.message||'変更しました。新しいパスワードでログインしてください。');
+  }).withFailureHandler(e=>{
+    b.disabled=false;
+    GF修正_文言('gfFixPasswordMessage','変更できませんでした：'+GF修正_エラー文(e));
+  }).GF修正_管理者パスワードを変更する({token:GF修正_認証Token,currentPassword,newPassword,confirmPassword});
+}
+function GF修正_管理者一覧UI(){
+  if(!GF修正_認証Token)return;
+  GF修正_文言('gfFixAdminMessage','申請を確認しています…');
+  google.script.run.withSuccessHandler(data=>{
+    const list=$('gfFixAdminList');list.replaceChildren();
+    const items=data.items||[];
+    items.forEach(r=>{
+      const div=document.createElement('div');div.className='gfFixEntry';
+      const title=document.createElement('div');title.style.fontWeight='800';
+      title.textContent=r.person+' ／ '+r.date+' '+r.type+' '+r.stamp;div.appendChild(title);
+      const reason=document.createElement('div');reason.textContent='申請理由：'+r.reason;div.appendChild(reason);
+      const when=document.createElement('div');when.textContent='申請日時：'+r.requestedAt;div.appendChild(when);
+      const yes=document.createElement('button');yes.type='button';yes.className='gfFixPrimary';yes.textContent=r.status==='承認済'?'承認済み打刻を復旧':(r.punchId?'承認（時刻修正）':'承認（打刻追加）');
+      yes.textContent='申請時刻で承認';yes.onclick=()=>GF修正_管理者判断UI(r,'承認');div.appendChild(yes);const edit=document.createElement('button');edit.type='button';edit.textContent='時刻を変更して承認';edit.onclick=()=>GF修正_管理者判断UI(r,'承認',true);div.appendChild(edit);
+      const no=document.createElement('button');no.type='button';no.className='gfFixDanger';no.textContent='却下';
+      no.onclick=()=>GF修正_管理者判断UI(r,'却下');if(r.status!=='承認済')div.appendChild(no);
+      list.appendChild(div);
+    });
+    if(!items.length)list.textContent='未処理の修正申請はありません。';
+    GF修正_文言('gfFixAdminMessage','未処理・復旧対象：'+items.length+'件');
+  }).withFailureHandler(e=>GF修正_文言('gfFixAdminMessage','確認エラー：'+GF修正_エラー文(e))).GF修正_管理者申請一覧(GF修正_認証Token);
+}
+function GF修正_管理者判断UI(r,action,edit=false){
+  if(!confirm(r.person+'さんの「'+r.date+' '+r.type+'」を'+action+'しますか？'+(action==='承認'?'\n承認すると、正しい時刻に修正します。':'')))return;
+  let correctedTime='';
+  if(action==='承認'&&edit){correctedTime=prompt('正しい打刻時刻（HH:mm）',(r.stamp.match(/\d{1,2}:\d{2}/)||[''])[0].padStart(5,'0'));if(correctedTime===null)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(correctedTime)){alert('HH:mm形式で入力してください。');return;}}
+  const comment=prompt('管理者コメント（任意・300文字以内）','');
+  if(comment===null)return;
+  GF修正_文言('gfFixAdminMessage',action+'処理中…');
+  google.script.run.withSuccessHandler(res=>{
+    GF修正_文言('gfFixAdminMessage',res.message||'処理しました');GF修正_管理者一覧UI();
+    // 承認後はスマホの打刻表示を再取得する（打刻そのものは軽いまま）。
+    if(action==='承認')google.script.run.withSuccessHandler(state=>今日の勤怠を表示する(state||{})).今日の打刻状況を取得する($('shiftPerson').value.trim());
+  }).withFailureHandler(e=>GF修正_文言('gfFixAdminMessage','処理エラー：'+GF修正_エラー文(e))).GF修正_管理者判断する({token:GF修正_認証Token,id:r.id,action,comment,correctedTime,workDate:r.date});
+}
+
+
+// ===== 管理者メール登録・メールによるパスワード再設定 =====
+let GF修正_メールChallenge='';
+let GF修正_再設定Token='';
+let GF修正_再設定Name='';
+function GF修正_メール状態UI(){
+  if(!GF修正_認証Token)return;
+  GF修正_文言('gfFixEmailStatus','確認しています…');
+  google.script.run.withSuccessHandler(r=>{
+    GF修正_文言('gfFixEmailStatus',r.registered?'登録済み：'+r.masked:'メールアドレス未登録');
+  }).withFailureHandler(e=>GF修正_文言('gfFixEmailStatus','確認エラー：'+GF修正_エラー文(e)))
+  .GF修正_管理者メール状態(GF修正_認証Token);
+}
+function GF修正_メール確認送信UI(){
+  const email=$('gfFixEmailInput').value.trim(),currentPassword=$('gfFixEmailCurrentPass').value;
+  if(!email||!currentPassword)return GF修正_文言('gfFixEmailMessage','メールアドレスと現在のパスワードを入力してください。');
+  const b=$('gfFixEmailSendBtn');b.disabled=true;
+  GF修正_文言('gfFixEmailMessage','確認メールを送信しています…');
+  google.script.run.withSuccessHandler(r=>{
+    b.disabled=false;GF修正_メールChallenge=r.challenge;
+    $('gfFixEmailCurrentPass').value='';$('gfFixEmailVerifyArea').style.display='none';
+    GF修正_文言('gfFixEmailMessage',r.message);
+  }).withFailureHandler(e=>{b.disabled=false;GF修正_文言('gfFixEmailMessage','送信エラー：'+GF修正_エラー文(e));})
+  .GF修正_管理者メール登録コード送信({token:GF修正_認証Token,email,currentPassword});
+}
+function GF修正_メール確認確定UI(){
+  const code=$('gfFixEmailCode').value.trim();
+  if(!GF修正_メールChallenge||!/^[0-9]{6}$/.test(code))return GF修正_文言('gfFixEmailMessage','6桁の確認コードを入力してください。');
+  const b=$('gfFixEmailVerifyBtn');b.disabled=true;
+  GF修正_文言('gfFixEmailMessage','確認しています…');
+  google.script.run.withSuccessHandler(r=>{
+    b.disabled=false;GF修正_メールChallenge='';$('gfFixEmailCode').value='';
+    $('gfFixEmailVerifyArea').style.display='none';GF修正_文言('gfFixEmailMessage',r.message);
+    GF修正_メール状態UI();
+  }).withFailureHandler(e=>{b.disabled=false;GF修正_文言('gfFixEmailMessage','確認エラー：'+GF修正_エラー文(e));})
+  .GF修正_管理者メール登録確定({token:GF修正_認証Token,challenge:GF修正_メールChallenge,code});
+}
+function GF修正_再設定申請画面UI(){
+  const area=$('gfFixResetRequestArea');area.style.display=area.style.display==='none'?'block':'none';
+}
+function GF修正_再設定メール送信UI(){
+  const name=$('gfFixAdminName').value.trim();
+  if(!name)return GF修正_文言('gfFixResetRequestMessage','承認者名を選択してください。');
+  const b=$('gfFixResetSendBtn');b.disabled=true;
+  GF修正_文言('gfFixResetRequestMessage','送信しています…');
+  google.script.run.withSuccessHandler(r=>{b.disabled=false;GF修正_文言('gfFixResetRequestMessage',r.message);})
+    .withFailureHandler(e=>{b.disabled=false;GF修正_文言('gfFixResetRequestMessage','送信エラー：'+GF修正_エラー文(e));})
+    .GF修正_再設定メール送信(name);
+}
+function GF修正_再設定確定UI(){
+  const newPassword=$('gfFixResetNew').value,confirmPassword=$('gfFixResetConfirm').value;
+  if(newPassword.length<12||newPassword.length>100||newPassword!==confirmPassword)
+    return GF修正_文言('gfFixResetFinishMessage','12〜100文字の新しいパスワードを同じ内容で2回入力してください。');
+  const b=$('gfFixResetFinishBtn');b.disabled=true;
+  GF修正_文言('gfFixResetFinishMessage','再設定しています…');
+  google.script.run.withSuccessHandler(r=>{
+    b.disabled=false;GF修正_再設定Token='';
+    $('gfFixResetNew').value='';$('gfFixResetConfirm').value='';
+    GF修正_文言('gfFixResetFinishMessage',r.message);
+  }).withFailureHandler(e=>{b.disabled=false;GF修正_文言('gfFixResetFinishMessage','再設定エラー：'+GF修正_エラー文(e));})
+  .GF修正_再設定パスワード確定({name:GF修正_再設定Name,secret:GF修正_再設定Token,newPassword,confirmPassword});
+}
+// Apps Script HTML Service ではWebアプリのURLパラメータをこのAPIから取得する。
+if(typeof google!=='undefined'&&google.script&&google.script.url&&google.script.url.getLocation){
+  google.script.url.getLocation(function(loc){
+    const p=(loc&&loc.parameter)||{};
+    if(p.gfreset&&p.gfwho){
+      GF修正_再設定Token=String(p.gfreset);GF修正_再設定Name=String(p.gfwho);
+      const panel=$('gfFixAdminPanel');if(panel)panel.open=true;
+      $('gfFixResetFinishArea').style.display='block';
+      GF修正_文言('gfFixResetFinishMessage','メールのリンクを確認しました。新しいパスワードを入力してください。');
+      if(panel)panel.scrollIntoView({behavior:'smooth',block:'start'});
+    }
+  });
+}
+
+</script>
+<script>
+document.addEventListener('DOMContentLoaded',async()=>{
+ if(new URLSearchParams(location.search).get('gpscheck')!=='1')return;
+ const cfg=window.GF_ATTENDANCE_CONFIG;
+ const panel=document.createElement('section');panel.style.cssText='padding:16px;margin:12px;background:#fff;color:#222;border:1px solid #aaa;border-radius:12px';
+ const button=document.createElement('button');button.type='button';button.textContent='GPSサーバー診断';const result=document.createElement('pre');result.style.whiteSpace='pre-wrap';panel.append(button,result);document.body.prepend(panel);
+ button.onclick=async()=>{button.disabled=true;result.textContent='確認中…';try{const token=await cfg.getAccessToken();if(!token)throw Error('TOPにログインしてください');const res=await fetch(cfg.url+'/functions/v1/gf-attendance-prod',{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.publishableKey,Authorization:'Bearer '+token},body:JSON.stringify({action:'gps_verify'})});const data=await res.json();result.textContent=JSON.stringify(data,null,2);}catch(e){result.textContent=e.message;}finally{button.disabled=false;}};
+});
+</script>
+</body>
+</html>
