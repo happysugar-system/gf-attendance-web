@@ -574,33 +574,38 @@ function 打刻をサーバーへ送る(type,p,loc){
  }).スマホから打刻する(Object.assign({person:p,type:type},loc||{}))
 }
 
-function シフトを一括保存する(){
- const person=シフト入力スタッフ(),dates=[...シフト選択日].sort(),startTime=$('shiftStart').value,endTime=$('shiftEnd').value,workType=$('shiftWorkType').value,memo=$('shiftMemo').value.trim();
- if(!person)return show('shiftResult','スタッフ名を選択または入力してください。','err');if(!dates.length)return show('shiftResult','カレンダーから日付を選択してください。','err');if(!startTime||!endTime)return show('shiftResult','開始時間と終了時間を入力してください。','err');if(startTime>=endTime)return show('shiftResult','終了時間は開始時間より後にしてください。','err');
- const btn=$('shiftSaveBtn');btn.disabled=true;show('shiftResult',dates.length+'日分を保存しています…','wait');
- google.script.run.withSuccessHandler(r=>{btn.disabled=false;シフトキャッシュ.items=シフトキャッシュ.items||{};シフトキャッシュ.byPerson=シフトキャッシュ.byPerson||{};シフトキャッシュ.lastByPerson=シフトキャッシュ.lastByPerson||{};dates.forEach(d=>シフトキャッシュ.items[シフトキー(person,d)]={startTime,endTime,workType,memo});const old=シフトキャッシュ.byPerson[person]||[];シフトキャッシュ.byPerson[person]=[...new Set(old.concat(dates))].sort();シフトキャッシュ.lastByPerson[person]={dateKey:dates[dates.length-1],startTime,endTime,workType};if(!シフトスタッフ候補.includes(person)){シフトスタッフ候補.push(person);シフトスタッフ候補.sort((a,b)=>a.localeCompare(b,'ja'))}全体シフト画面キャッシュ={};
-        google.script.run
-          .withSuccessHandler(()=>{
-            show('shiftResult','✓ '+(r.message||'保存しました'),'ok');
-            シフト選択日.clear();
-          })
-          .withFailureHandler(()=>{
-            show('shiftResult','✓ '+(r.message||'保存しました'),'ok');
-            シフト選択日.clear();
-          })
-          .全体シフトキャッシュを破棄する();シフトカレンダー描画();シフト選択表示を更新()}).withFailureHandler(e=>{btn.disabled=false;show('shiftResult','保存できませんでした：'+(e&&e.message?e.message:e),'err')}).スマホシフトを一括登録する({person,dates,startTime,endTime,workType,memo})
+let shiftSaving=false;
+async function attendanceShiftSave(v,cancel){
+ if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)throw new Error('保存停止中（開発版）');
+ await attendanceStaff();const id=staffIds.get(v.person);if(!id)throw new Error('スタッフマスターから選択してください');
+ const data=await attendanceApi('shift_save',{staff_id:id,dates:v.dates,start:v.startTime,end:v.endTime,work_type:v.workType,memo:v.memo,cancel});
+ if(!data.saved||!Array.isArray(data.shifts)||data.shifts.length!==v.dates.length)throw new Error('保存結果を確認できません');
+ ++shiftReadSeq;
+ for(const d of v.dates){shiftMonthCache.delete(id+'|'+d.slice(0,7));const k=シフトキー(v.person,d);if(cancel)delete シフトキャッシュ.items[k];else シフトキャッシュ.items[k]={startTime:v.startTime,endTime:v.endTime,workType:v.workType,memo:v.memo};}
+ シフトキャッシュ.byPerson[v.person]=Object.keys(シフトキャッシュ.items).filter(k=>k.startsWith(v.person+'||')).map(k=>k.split('||')[1]).sort();
+ if(!cancel)シフトキャッシュ.lastByPerson[v.person]={dateKey:v.dates[v.dates.length-1],startTime:v.startTime,endTime:v.endTime,workType:v.workType};
+ 全体シフト画面キャッシュ={};
 }
-function シフトを削除する(){const p=シフト入力スタッフ(),ds=[...シフト選択日];if(!p)return show('shiftResult','スタッフを選択してください。','err');if(ds.length!==1)return show('shiftResult','削除する登録済み日を1日だけ選んでください。','err');const d=ds[0],k=シフトキー(p,d);if(!シフトキャッシュ.items||!シフトキャッシュ.items[k])return show('shiftResult','この日は登録済みシフトではありません。','err');show('shiftResult',p+' / '+d+' を削除しています…','wait');google.script.run.withSuccessHandler(r=>{delete シフトキャッシュ.items[k];if(シフトキャッシュ.byPerson&&シフトキャッシュ.byPerson[p])シフトキャッシュ.byPerson[p]=シフトキャッシュ.byPerson[p].filter(x=>x!==d);シフト選択日.clear();$('shiftStart').value='';$('shiftEnd').value='';$('shiftMemo').value='';全体シフト画面キャッシュ={};
-        google.script.run
-          .withSuccessHandler(()=>{
-            show('shiftResult','✓ '+(r.message||'削除しました'),'ok');
-            シフトカレンダー描画();
-          })
-          .withFailureHandler(()=>{
-            show('shiftResult','✓ '+(r.message||'削除しました'),'ok');
-            シフトカレンダー描画();
-          })
-          .全体シフトキャッシュを破棄する();シフト選択表示を更新()}).withFailureHandler(e=>show('shiftResult','削除できませんでした：'+(e&&e.message?e.message:e),'err')).スマホシフトを削除する(p,d)}
+async function シフトを一括保存する(){
+ const person=シフト入力スタッフ(),dates=[...シフト選択日].sort(),startTime=$('shiftStart').value,endTime=$('shiftEnd').value,workType=$('shiftWorkType').value,memo=$('shiftMemo').value.trim();
+ if(!person||!dates.length||!startTime||!endTime||startTime>=endTime)return show('shiftResult','スタッフ・日付・開始終了時刻を確認してください。','err');
+ await シフト保存実行({person,dates,startTime,endTime,workType,memo},false);
+}
+async function シフトを削除する(){
+ const person=シフト入力スタッフ(),dates=[...シフト選択日];
+ if(!person||dates.length!==1||!シフトキャッシュ.items[シフトキー(person,dates[0])])return show('shiftResult','削除する登録済み日を1日だけ選んでください。','err');
+ await シフト保存実行({person,dates},true);
+}
+async function シフト保存実行(v,cancel){
+ if(shiftSaving)return;
+ shiftSaving=true;const btn=$('shiftSaveBtn');btn.disabled=true;
+ show('shiftResult',cancel?'削除しています…':'保存しています…','wait');
+ try{await attendanceShiftSave(v,cancel);
+ if(シフト入力スタッフ()===v.person){v.dates.forEach(d=>シフト選択日.delete(d));シフトカレンダー描画();シフト選択表示を更新();}
+ show('shiftResult',cancel?'✓ 削除しました':'✓ '+v.dates.length+'日分を保存しました','ok');
+ }catch(e){show('shiftResult','保存できませんでした：'+e.message,'err');}
+ finally{shiftSaving=false;btn.disabled=false;}
+}
 
 
 let 現在画面='punch';
