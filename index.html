@@ -413,10 +413,28 @@ async function attendanceTeam(v){
  const results=await Promise.all(months.map(async month=>{let e=teamMonthCache.get(month);if(!e||Date.now()-e.at>60000){e={at:Date.now(),promise:attendanceApi('team_shifts',{month}).catch(err=>{teamMonthCache.delete(month);throw err;})};teamMonthCache.set(month,e);}return e.promise;}));
  const colors={'ピンク':'#f8bbd0','水色':'#b3e5fc','エメラルドグリーン':'#80cbc4','黄色':'#fff59d','紫':'#ce93d8','ブラウン':'#bcaaa4'};
  const shiftsByDate=Object.fromEntries(dates.map(d=>[d,[]]));
- for(const data of results){const staff=new Map(data.staff.map(x=>[x.staff_id,x]));for(const x of data.shifts){if(!shiftsByDate[x.work_date])continue;const p=staff.get(x.staff_id);if(!p)continue;shiftsByDate[x.work_date].push({person:p.display_name,startTime:x.start_time.slice(0,5),endTime:x.end_time.slice(0,5),workType:x.work_type,memo:x.memo||'',color:colors[p.calendar_color]||p.calendar_color});}}
+ for(const data of results){const staff=new Map(data.staff.map(x=>[x.staff_id,x]));for(const x of data.shifts){if(!shiftsByDate[x.work_date])continue;const p=staff.get(x.staff_id);if(!p)continue;shiftsByDate[x.work_date].push({person:p.display_name,startTime:x.start_time.slice(0,5),endTime:x.end_time.slice(0,5),workType:x.work_type,memo:x.memo||'',attendance:x.work_date===today&&Array.isArray(data.punches)?(()=>{const a=attendanceState(data.punches.filter(p=>p.staff_id===x.staff_id));return {...a,status:a.hasOut?'退勤済':a.onBreak?'休憩中':a.hasIn?'出勤中':'未打刻'};})():null,color:colors[p.calendar_color]||p.calendar_color});}}
  return {dates,today,shiftsByDate};
 }
-window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
+let correctionTargets=new Map(),correctionIds=new Map();
+async function attendanceCorrectionHistory(name){
+ await attendanceStaff();const id=staffIds.get(name);if(!id)throw new Error('スタッフを選択してください');
+ const d=await attendanceApi('correction_history',{staff_id:id});
+ const punches=d.punches.map(p=>({id:p.punch_id,date:p.work_date,type:p.punch_type,stamp:new Date(p.punched_at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'})}));
+ correctionTargets.set(name,new Map(punches.map(p=>[p.id,p])));
+ return {punches,requests:d.requests.map(r=>({date:r.work_date,type:r.punch_type,status:r.state,reason:r.reason}))};
+}
+async function attendanceCorrection(v){
+ if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)throw new Error('保存停止中（開発版）');
+ await attendanceStaff();const id=staffIds.get(v.person);if(!id)throw new Error('スタッフを選択してください');
+ const target=v.punchId?correctionTargets.get(v.person)?.get(v.punchId):null;
+ if(v.punchId&&!target)throw new Error('対象打刻を再取得してください');
+ const body={staff_id:id,punch_id:v.punchId||null,work_date:target?.date||v.date,punch_type:target?.type||v.type,time:v.time,reason:v.reason};
+ if(!body.time)throw new Error('修正後の時刻を入力してください');
+ const key=JSON.stringify(body),request_id=correctionIds.get(key)||crypto.randomUUID();correctionIds.set(key,request_id);
+ const result=await attendanceApi('correction',{...body,request_id});if(!result.saved)throw new Error('申請結果を確認できません');correctionIds.delete(key);return {message:'申請しました'};
+}
+window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):key==='GF修正_スタッフ画面データ'?attendanceCorrectionHistory(args[0]):key==='GF修正_スタッフ申請する'?attendanceCorrection(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
 </script>
 <script>
 const $=id=>document.getElementById(id);
