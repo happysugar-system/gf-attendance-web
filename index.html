@@ -1190,5 +1190,14 @@ if(typeof google!=='undefined'&&google.script&&google.script.url&&google.script.
 }
 
 </script>
+<script>
+document.addEventListener('DOMContentLoaded',async()=>{
+ if(new URLSearchParams(location.search).get('gpscheck')!=='1')return;
+ const cfg=window.GF_ATTENDANCE_CONFIG;
+ const panel=document.createElement('section');panel.style.cssText='padding:16px;margin:12px;background:#fff;color:#222;border:1px solid #aaa;border-radius:12px';
+ const button=document.createElement('button');button.type='button';button.textContent='GPSサーバー診断';const result=document.createElement('pre');result.style.whiteSpace='pre-wrap';panel.append(button,result);document.body.prepend(panel);
+ button.onclick=async()=>{button.disabled=true;result.textContent='確認中…';try{const token=await cfg.getAccessToken();if(!token)throw Error('TOPにログインしてください');const res=await fetch(cfg.url+'/functions/v1/gf-attendance-dev',{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.publishableKey,Authorization:'Bearer '+token},body:JSON.stringify({action:'gps_verify'})});const data=await res.json();result.textContent=JSON.stringify(data,null,2);}catch(e){result.textContent=e.message;}finally{button.disabled=false;}};
+});
+</script>
 </body>
 </html>
