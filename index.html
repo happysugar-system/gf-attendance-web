@@ -437,11 +437,33 @@ function シフト画面を開く(){
 }
 function シフト入力スタッフ(){return $('shiftInputPerson')?$('shiftInputPerson').value.trim():''}
 function シフトキー(p,d){return String(p||'').trim()+'||'+String(d||'').trim()}
-function シフト月移動(n){シフト表示月=new Date(シフト表示月.getFullYear(),シフト表示月.getMonth()+n,1);シフトカレンダー描画()}
+const shiftMonthCache=new Map();
+async function attendanceShifts(name,month){
+ await attendanceStaff();const id=staffIds.get(name);if(!id)throw new Error('スタッフマスターから選択してください');
+ const key=id+'|'+month;let entry=shiftMonthCache.get(key);
+ if(!entry||Date.now()-entry.at>60000){entry={at:Date.now(),promise:attendanceApi('shift_list',{staff_id:id,month}).then(d=>d.shifts).catch(e=>{shiftMonthCache.delete(key);throw e;})};shiftMonthCache.set(key,entry);}
+ return entry.promise;
+}
+let shiftReadSeq=0;
+async function シフト月データ読込(){
+ const seq=++shiftReadSeq,p=シフト入力スタッフ(),month=シフト日付文字(シフト表示月.getFullYear(),シフト表示月.getMonth(),1).slice(0,7);
+ if(!p)return;
+ show('shiftResult','シフトを確認しています…','wait');
+ try{
+ const rows=await attendanceShifts(p,month);
+ if(seq!==shiftReadSeq||p!==シフト入力スタッフ())return;
+ const items=シフトキャッシュ.items;
+ for(const k of Object.keys(items))if(k.startsWith(p+'||'+month+'-'))delete items[k];
+ for(const r of rows)items[シフトキー(p,r.work_date)]={startTime:r.start_time.slice(0,5),endTime:r.end_time.slice(0,5),workType:r.work_type,memo:r.memo||''};
+ シフトキャッシュ.byPerson[p]=Object.keys(items).filter(k=>k.startsWith(p+'||')).map(k=>k.split('||')[1]).sort();
+ シフトカレンダー描画();シフト選択表示を更新();show('shiftResult','','');
+ }catch(e){if(seq===shiftReadSeq)show('shiftResult','シフト取得エラー：'+e.message,'err');}
+}
+function シフト月移動(n){シフト表示月=new Date(シフト表示月.getFullYear(),シフト表示月.getMonth()+n,1);シフトカレンダー描画();シフト月データ読込()}
 function シフト日付文字(y,m,d){return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
 function シフトカレンダー描画(){
  const box=$('shiftCalendar');if(!box)return;const y=シフト表示月.getFullYear(),m=シフト表示月.getMonth();$('shiftMonthTitle').textContent=y+'年 '+(m+1)+'月';
- let html=['日','月','火','水','木','金','土'].map(x=>'<div class="shiftCalHead">'+x+'</div>').join('');const first=new Date(y,m,1).getDay(),last=new Date(y,m+1,0).getDate(),p=$('shiftPerson').value.trim(),t=new Date(),tk=シフト日付文字(t.getFullYear(),t.getMonth(),t.getDate());
+ let html=['日','月','火','水','木','金','土'].map(x=>'<div class="shiftCalHead">'+x+'</div>').join('');const first=new Date(y,m,1).getDay(),last=new Date(y,m+1,0).getDate(),p=シフト入力スタッフ(),t=new Date(),tk=シフト日付文字(t.getFullYear(),t.getMonth(),t.getDate());
  for(let i=0;i<first;i++)html+='<div class="shiftDay blank"></div>';
  for(let d=1;d<=last;d++){const k=シフト日付文字(y,m,d),has=p&&シフトキャッシュ.items&&シフトキャッシュ.items[シフトキー(p,k)],sel=シフト選択日.has(k),cls=['shiftDay',k===tk?'today':'',has?'hasShift':'',sel?'multiSelected':''].filter(Boolean).join(' ');html+='<button type="button" class="'+cls+'" onclick="シフト日付をトグル(\''+k+'\')">'+d+'</button>'}box.innerHTML=html
 }
@@ -462,7 +484,7 @@ function シフト入力スタッフ変更(){
   const b=$('clearInputNameBtn');if(b)b.classList.toggle('show',!!p);
   const last=シフトキャッシュ.lastByPerson&&シフトキャッシュ.lastByPerson[p];
   if(last){$('shiftStart').value=last.startTime||'';$('shiftEnd').value=last.endTime||'';if(last.workType)$('shiftWorkType').value=last.workType}
-  シフトカレンダー描画();シフト選択表示を更新();
+  シフトカレンダー描画();シフト選択表示を更新();シフト月データ読込();
 }
 function 今日の勤怠を表示する(d){
  d=d||{};$('attendanceInTime').textContent=d.inTime||'未打刻';$('attendanceOutTime').textContent=d.outTime||'未打刻';
