@@ -169,6 +169,13 @@
     body.shiftFull .ttDate{height:20px;margin-bottom:1px}
     body.shiftFull .ttEvent{padding:2px 2px;margin-top:1px}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+(()=>{const url='https://tgxrnrqxafytyqfwwsag.supabase.co',publishableKey='sb_publishable_Xu-kPNJqnHFGoGb9rI5SVg_h1B2f-dW';
+const client=window.supabase.createClient(url,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:false,getAccessToken:async()=>{const {data,error}=await client.auth.getSession();if(error||!data.session)return null;return data.session.access_token;}};
+})();
+</script>
 </head>
 <body>
 <div class="wrap">
