@@ -507,7 +507,16 @@ document.addEventListener('DOMContentLoaded',()=>{
  document.getElementById('gfFixResetFinishArea').style.display='block';
  GF修正_文言('gfFixResetFinishMessage','新しいパスワードを入力してください。');
 });
-window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):key==='GF修正_スタッフ画面データ'?attendanceCorrectionHistory(args[0]):key==='GF修正_スタッフ申請する'?attendanceCorrection(args[0]):key==='GF修正_管理者候補を取得する'?Promise.resolve((window.GF_ATTENDANCE_CONFIG?.adminAccounts||[]).map(a=>a.name)):key==='GF修正_管理者ログイン'?attendanceAdminLogin(...args):key==='GF修正_管理者申請一覧'?attendanceAdminList(args[0]):key==='GF修正_管理者判断する'?attendanceAdminDecision(args[0]):key==='GF修正_管理者ログアウト'?Promise.resolve(adminSession=null):key==='GF修正_管理者パスワードを変更する'?attendanceAdminPassword(args[0]):key==='GF修正_管理者メール状態'?attendanceAdminEmailState(args[0]):key==='GF修正_再設定メール送信'?attendanceRecoverySend(args[0]):key==='GF修正_再設定パスワード確定'?attendanceRecoveryFinish(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
+async function attendanceEmailChange(v){
+ if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)throw new Error('開発版：変更停止中');
+ if(!adminSession||v.token!==adminSession.token||Date.now()>=adminSession.expires)throw new Error('再ログインしてください');
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email))throw new Error('メールアドレスを確認してください');
+ const fresh=await attendanceAuth('token?grant_type=password','POST',{email:adminSession.email,password:v.currentPassword});
+ if(fresh.user?.app_metadata?.gf_attendance_admin!==true||!fresh.access_token)throw new Error('管理者認証失敗');
+ await attendanceAuth('user?redirect_to='+encodeURIComponent(attendanceRedirect),'PUT',{email:v.email},fresh.access_token);
+ return {challenge:'',message:'確認メールを送信しました。旧・新メールアドレスに届く確認リンクをご確認ください。変更後は管理者ログイン設定の更新が必要です。'};
+}
+window.google={script:{get run(){let ok=null,fail=null;const chain=new Proxy({}, {get(_,key){if(key==='withSuccessHandler')return fn=>{ok=fn;return chain};if(key==='withFailureHandler')return fn=>{fail=fn;return chain};return (...args)=>{const task=key==='シフト初期データを取得する'?attendanceStaff():key==='今日の打刻状況を取得する'?attendanceToday(args[0]):key==='スマホから打刻する'?attendancePunch(args[0]):key==='全体シフト確認データを取得する'?attendanceTeam(args[0]):key==='GF修正_スタッフ画面データ'?attendanceCorrectionHistory(args[0]):key==='GF修正_スタッフ申請する'?attendanceCorrection(args[0]):key==='GF修正_管理者候補を取得する'?Promise.resolve((window.GF_ATTENDANCE_CONFIG?.adminAccounts||[]).map(a=>a.name)):key==='GF修正_管理者ログイン'?attendanceAdminLogin(...args):key==='GF修正_管理者申請一覧'?attendanceAdminList(args[0]):key==='GF修正_管理者判断する'?attendanceAdminDecision(args[0]):key==='GF修正_管理者ログアウト'?Promise.resolve(adminSession=null):key==='GF修正_管理者パスワードを変更する'?attendanceAdminPassword(args[0]):key==='GF修正_管理者メール状態'?attendanceAdminEmailState(args[0]):key==='GF修正_再設定メール送信'?attendanceRecoverySend(args[0]):key==='GF修正_再設定パスワード確定'?attendanceRecoveryFinish(args[0]):key==='GF修正_管理者メール登録コード送信'?attendanceEmailChange(args[0]):Promise.reject(new Error('接続設定待ち（開発版）'));task.then(v=>{if(ok)ok(v)}).catch(e=>{if(fail)fail(e)});};}});return chain;}}};
 </script>
 <script>
 const $=id=>document.getElementById(id);
@@ -1113,7 +1122,7 @@ function GF修正_メール確認送信UI(){
   GF修正_文言('gfFixEmailMessage','確認メールを送信しています…');
   google.script.run.withSuccessHandler(r=>{
     b.disabled=false;GF修正_メールChallenge=r.challenge;
-    $('gfFixEmailCurrentPass').value='';$('gfFixEmailVerifyArea').style.display='block';
+    $('gfFixEmailCurrentPass').value='';$('gfFixEmailVerifyArea').style.display='none';
     GF修正_文言('gfFixEmailMessage',r.message);
   }).withFailureHandler(e=>{b.disabled=false;GF修正_文言('gfFixEmailMessage','送信エラー：'+GF修正_エラー文(e));})
   .GF修正_管理者メール登録コード送信({token:GF修正_認証Token,email,currentPassword});
