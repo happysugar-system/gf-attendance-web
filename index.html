@@ -454,7 +454,7 @@ async function attendanceAdminList(token){
 }
 async function attendanceAdminDecision(v){
  if(window.GF_ATTENDANCE_CONFIG?.writeEnabled!==true)throw new Error('保存停止中（開発版）');
- await attendanceAdminApi('admin_decide',{request_id:v.id,approve:v.action==='承認',comment:v.comment||''},v.token);
+ await attendanceAdminApi('admin_decide',{request_id:v.id,approve:v.action==='承認',comment:v.comment||'',corrected_at:v.action==='承認'?v.workDate+'T'+v.correctedTime+':00+09:00':null},v.token);
  teamMonthCache.clear();全体シフト画面キャッシュ={};return {message:v.action+'しました'};
 }
 async function attendanceAuth(path,method,body,token){
@@ -1056,7 +1056,7 @@ function GF修正_管理者一覧UI(){
 function GF修正_管理者判断UI(r,action){
   if(!confirm(r.person+'さんの「'+r.date+' '+r.type+'」を'+action+'しますか？'+(action==='承認'?'\n承認すると、正しい時刻に修正します。':'')))return;
   let correctedTime='';
-  // 承認は申請された時刻のまま行う。時刻変更は別途対応。
+  if(action==='承認'){correctedTime=prompt('正しい打刻時刻（HH:mm）',(r.stamp.match(/\d{1,2}:\d{2}/)||[''])[0].padStart(5,'0'));if(correctedTime===null)return;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(correctedTime)){alert('HH:mm形式で入力してください。');return;}}
   const comment=prompt('管理者コメント（任意・300文字以内）','');
   if(comment===null)return;
   GF修正_文言('gfFixAdminMessage',action+'処理中…');
@@ -1064,7 +1064,7 @@ function GF修正_管理者判断UI(r,action){
     GF修正_文言('gfFixAdminMessage',res.message||'処理しました');GF修正_管理者一覧UI();
     // 承認後はスマホの打刻表示を再取得する（打刻そのものは軽いまま）。
     if(action==='承認')google.script.run.withSuccessHandler(state=>今日の勤怠を表示する(state||{})).今日の打刻状況を取得する($('shiftPerson').value.trim());
-  }).withFailureHandler(e=>GF修正_文言('gfFixAdminMessage','処理エラー：'+GF修正_エラー文(e))).GF修正_管理者判断する({token:GF修正_認証Token,id:r.id,action,comment,correctedTime});
+  }).withFailureHandler(e=>GF修正_文言('gfFixAdminMessage','処理エラー：'+GF修正_エラー文(e))).GF修正_管理者判断する({token:GF修正_認証Token,id:r.id,action,comment,correctedTime,workDate:r.date});
 }
 
 
