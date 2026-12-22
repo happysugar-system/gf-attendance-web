@@ -176,9 +176,15 @@ const client=window.supabase.createClient(url,publishableKey,{auth:{persistSessi
 window.GF_ATTENDANCE_CONFIG={url,publishableKey,writeEnabled:true,testShiftEnabled:false,testPunchEnabled:false,testCorrectionEnabled:false,testAdminEnabled:false,getCurrentEmail:async()=>{const {data}=await client.auth.getUser();return data.user?.email||null;},getAccessToken:async()=>{const {data,error}=await client.auth.getSession();if(error||!data.session)return null;return data.session.access_token;}};
 })();
 </script>
+<style>
+.gf-menu-return{display:inline-flex;align-items:center;color:#1769e0;background:#eaf2ff;border:1px solid #bdd4f3;border-radius:8px;padding:9px 12px;font-size:13px;font-weight:700;text-decoration:none;min-height:40px;margin:0 0 12px}
+body.shiftFull .wrap>.gf-menu-return{margin:8px 12px 5px}
+.gf-menu-return:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+</style>
 </head>
 <body><div style="padding:12px;text-align:center;background:#fff3cd;color:#664d03;font-weight:bold">勤怠管理</div><div id="prodStaffStatus" style="text-align:center;padding:8px"></div>
 <div class="wrap">
+  <a id="gfMenuReturn" class="gf-menu-return" href="https://happysugar-system.github.io/gf-ledger/">← GF業務システムへ戻る</a>
   <div class="title">👥 GOLD FIRST 勤怠・シフト</div>
   <div class="subTitle">打刻・シフト入力・全体確認</div>
 
@@ -1208,5 +1214,14 @@ document.addEventListener('DOMContentLoaded',async()=>{
  const hint=document.createElement('div');hint.className='hint';hint.textContent='修正申請は今日を含む直近40日間が対象です。';date.insertAdjacentElement('afterend',hint);
 })();
 </script>
-</body>
+<script>
+document.getElementById('gfMenuReturn').addEventListener('click',e=>{
+ if((typeof shiftSaving!=='undefined'&&shiftSaving)||(typeof 打刻確認待ち!=='undefined'&&打刻確認待ち)||document.getElementById('attendanceResult')?.classList.contains('wait')||document.getElementById('gfFixSendBtn')?.disabled){
+  e.preventDefault();alert('処理を完了してから移動してください。');return;
+ }
+ const hasShift=typeof 現在画面!=='undefined'&&現在画面==='input'&&typeof シフト選択日!=='undefined'&&シフト選択日.size>0;
+ const hasCorrection=!!document.getElementById('gfFixReason')?.value.trim();
+ if((hasShift||hasCorrection)&&!confirm('未保存の入力があります。業務システムへ戻りますか？'))e.preventDefault();
+});
+</script></body>
 </html>
